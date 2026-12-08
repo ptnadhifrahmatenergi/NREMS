@@ -783,16 +783,17 @@
       if (!state.currentUser || isOfflineFallback || !db) return;
       try {
         const newRef = push(ref(db, `${ROOT_PATH}/notifications`));
-        await set(newRef, {
-          id: newRef.key,
-          message,
-          category,
-          actorId: state.currentUser.id,
-          actorName: state.currentUser.nama,
-          targetUserId,
-          timestamp: Date.now(),
-          readBy: { [state.currentUser.id]: true }
-        });
+           await set(newRef, {
+     id: newRef.key,
+     message,
+     category,
+     actorId: state.currentUser.id,
+     actorName: state.currentUser.nama,
+     actorRole: state.currentUser.role,
+     targetUserId,
+     timestamp: Date.now(),
+     readBy: { [state.currentUser.id]: true }
+   });
       } catch (e) {
         console.warn("Notif log skipped:", e);
       }
@@ -1227,18 +1228,22 @@
     };
 
     // 11. Notifications & Header Badges
-    function getRelevantNotifications() {
-      const uid = state.currentUser?.id;
-      const role = state.currentUser?.role;
-      return toArray(state.db.notifications)
-        .filter((n) => {
-          if (n.category === "chat") return n.targetUserId === uid;
-          if (n.category === "finance" && role === "Operasional") return false;
-          return true;
-        })
-        .sort((a, b) => toNum(b.timestamp) - toNum(a.timestamp));
-    }
+       function getRelevantNotifications() {
+     const uid = state.currentUser?.id;
+     const role = state.currentUser?.role;
+     return toArray(state.db.notifications)
+       .filter((n) => {
+         if (n.category === "chat") return n.targetUserId === uid;
+         if (n.actorId === uid) return false;
+         const actorRole = n.actorRole || state.db.users?.[n.actorId]?.role;
+         if (actorRole === "Admin") return false;
+         if (n.category === "finance" && role === "Operasional") return false;
+         return true;
+       })
+       .sort((a, b) => toNum(b.timestamp) - toNum(a.timestamp));
+   }
 
+    
     function updateHeaderBadges() {
       if (!state.currentUser) return;
       const uid = state.currentUser.id;
