@@ -519,7 +519,17 @@
       if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return null;
       return new Date(parts[0], parts[1] - 1, parts[2], 0, 0, 0, 0);
     };
+ const BULAN_ID = [
+      "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+      "Juli", "Agustus", "September", "Oktober", "November", "Desember"
+    ];
 
+    const formatTanggalID = (dateStr) => {
+      if (!dateStr) return "-";
+      const d = parseLocalDateStart(dateStr);
+      if (!d) return String(dateStr);
+      return ${d.getDate()} ${BULAN_ID[d.getMonth()]} ${d.getFullYear()};
+    };
     const daysDiff = (targetDateStr) => {
       if (!targetDateStr) return 999;
       const today = parseLocalDateStart(todayISO());
@@ -780,7 +790,7 @@
       const parts = [];
       if (f.bulan) parts.push(`Bulan: ${escapeHTML(f.bulan)}`);
       if (f.tahun) parts.push(`Tahun: ${escapeHTML(f.tahun)}`);
-      if (f.start || f.end) parts.push(`Periode: ${escapeHTML(f.start || "Awal")} s/d ${escapeHTML(f.end || "Akhir")}`);
+     if (f.start || f.end) parts.push(Periode: ${f.start ? formatTanggalID(f.start) : "Awal"} s/d ${f.end ? formatTanggalID(f.end) : "Akhir"});
       Object.entries(f).forEach(([k, v]) => {
         if (!["bulan", "tahun", "start", "end"].includes(k) && v) {
           parts.push(`${escapeHTML(k.toUpperCase())}: ${escapeHTML(v)}`);
@@ -799,7 +809,7 @@
         ? `
           <div class="flex justify-end text-[10px] mt-5 break-inside-avoid">
             <div class="text-center min-w-[160px]">
-              ${escapeHTML(cs.kota || "Palembang")}, ${todayISO()}<br>
+              ${escapeHTML(cs.kota || "Palembang")}, ${(formatTanggalID(todayISO())}<br>
               Mengetahui,<br><br><br>
               <b class="underline">${signerName}</b><br>
               <span class="text-slate-500">${signerTitle}</span>
@@ -814,7 +824,7 @@
               <span class="text-slate-500">${escapeHTML(state.currentUser?.role || "-")}</span>
             </div>
             <div class="text-center">
-              ${escapeHTML(cs.kota || "Palembang")}, ${todayISO()}<br>
+              ${escapeHTML(cs.kota || "Palembang")}, ${(formatTanggalID(todayISO())}<br>
               Mengetahui,<br><br><br>
               <b class="underline">${signerName}</b><br>
               <span class="text-slate-500">${signerTitle}</span>
@@ -848,7 +858,7 @@
               </div>
               <div class="text-right shrink-0">
                 <h2 class="text-xs font-bold uppercase leading-tight">${escapeHTML(title)}</h2>
-                <p class="text-[10px] text-slate-500">Tanggal Cetak: ${todayISO()}</p>
+                <p class="text-[10px] text-slate-500">Tanggal Cetak: ${formatTanggalID(todayISO())}</p>
               </div>
             </div>
             ${isFirst ? `
@@ -2275,7 +2285,7 @@
                           <td class="px-4 py-3 font-medium">${escapeHTML(al.kategori)}</td>
                           <td class="px-4 py-3 font-semibold text-slate-800">${escapeHTML(al.nama)}</td>
                           <td class="px-4 py-3">${escapeHTML(al.dokumen)}</td>
-                          <td class="px-4 py-3">${escapeHTML(al.tanggal)}</td>
+                          <td class="px-4 py-3">${formatTanggalID(al.tanggal)}</td>
                           <td class="px-4 py-3">
                             <span class="px-2.5 py-1 rounded-full text-xs font-bold ${expired ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-700"}">
                               ${expired ? `Kedaluwarsa (${Math.abs(al.sisa)} hr lalu)` : `H-${al.sisa} Hari`}
@@ -2767,8 +2777,16 @@
       const pg = paginateArray(list, "armada");
       window.__printDataBuilders.armada = () => ({
         headers: ["Nopol", "Merk", "Kapasitas (L)", "Kompartemen", "KIM", "KEUR", "STNK", "Tera"],
-        rows: list.map((a) => [escapeHTML(a.nopol), escapeHTML(a.merk), toNum(a.kapasitas_liter).toLocaleString("id-ID"), escapeHTML(formatKompartemenText(a.kompartemen) || "-"), escapeHTML(a.tgl_kim), escapeHTML(a.tgl_keur), escapeHTML(a.tgl_stnk), escapeHTML(a.tgl_tera)])
-      });
+        rows: list.map((a) => [
+          escapeHTML(a.nopol),
+          escapeHTML(a.merk),
+          toNum(a.kapasitas_liter).toLocaleString("id-ID"),
+          escapeHTML(formatKompartemenText(a.kompartemen) || "-"),
+          formatTanggalID(a.tgl_kim),
+          formatTanggalID(a.tgl_keur),
+          formatTanggalID(a.tgl_stnk),
+          formatTanggalID(a.tgl_tera)
+        ])
       container.innerHTML = `
         <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
           <div class="p-4 border-b border-slate-200 flex items-center justify-between">
@@ -2797,10 +2815,10 @@
                       <div class="font-semibold">${toNum(a.kapasitas_liter).toLocaleString("id-ID")} L</div>
                       ${Array.isArray(a.kompartemen) && a.kompartemen.length > 0 ? `<div class="text-[11px] text-slate-500">${a.kompartemen.length} Komp (${escapeHTML(formatKompartemenText(a.kompartemen))})</div>` : ""}
                     </td>
-                    <td class="px-4 py-3 text-xs">${escapeHTML(a.tgl_kim)}</td>
-                    <td class="px-4 py-3 text-xs">${escapeHTML(a.tgl_keur)}</td>
-                    <td class="px-4 py-3 text-xs">${escapeHTML(a.tgl_stnk)}</td>
-                    <td class="px-4 py-3 text-xs">${escapeHTML(a.tgl_tera)}</td>
+                    <td class="px-4 py-3 text-xs">${formatTanggalID(a.tgl_kim)}</td>
+                    <td class="px-4 py-3 text-xs">${formatTanggalID(a.tgl_keur)}</td>
+                    <td class="px-4 py-3 text-xs">${formatTanggalID(a.tgl_stnk)}</td>
+                    <td class="px-4 py-3 text-xs">${formatTanggalID(a.tgl_tera)}</td>
                     <td class="px-4 py-3 text-right space-x-1">
                       <button type="button" onclick="window.viewArmadaDetail('${a.id}')" class="px-2.5 py-1 bg-blue-50 text-blue-700 rounded-lg text-xs" title="Lihat Rincian"><i class="fa-solid fa-eye"></i> Rincian</button>
                       ${canWriteOperasional() ? `
@@ -2829,10 +2847,10 @@
         ["Merk / Tipe", escapeHTML(a.merk)],
         ["Kapasitas Tangki Total", `${toNum(a.kapasitas_liter).toLocaleString("id-ID")} Liter`],
         ["Rincian Kompartemen", kompList],
-        ["Masa Berlaku KIM", escapeHTML(a.tgl_kim)],
-        ["Masa Berlaku KEUR", escapeHTML(a.tgl_keur)],
-        ["Masa Berlaku STNK", escapeHTML(a.tgl_stnk)],
-        ["Masa Berlaku Tera Tangki", escapeHTML(a.tgl_tera)]
+        ["Masa Berlaku KIM", formatTanggalID(a.tgl_kim)],
+        ["Masa Berlaku KEUR", formatTanggalID(a.tgl_keur)],
+        ["Masa Berlaku STNK", formatTanggalID(a.tgl_stnk)],
+        ["Masa Berlaku Tera Tangki", formatTanggalID(a.tgl_tera)]
       ]);
     };
 
@@ -3042,7 +3060,7 @@
       const pg = paginateArray(list, "drivers");
       window.__printDataBuilders.drivers = () => ({
         headers: ["Nama Driver", "No. HP", "Exp. SIM", "Exp. HSSE", "Exp. ID Card"],
-        rows: list.map((d) => [escapeHTML(d.nama), escapeHTML(d.hp), escapeHTML(d.tgl_sim), escapeHTML(d.tgl_hsse), escapeHTML(d.tgl_idcard)])
+        rows: list.map((d) => [escapeHTML(d.nama), escapeHTML(d.hp), formatTanggalID(d.tgl_sim), formatTanggalID(d.tgl_hsse), formatTanggalID(d.tgl_idcard)])
       });
       container.innerHTML = `
         <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
@@ -3067,9 +3085,9 @@
                   <tr class="hover:bg-slate-50">
                     <td class="px-4 py-3 font-semibold">${escapeHTML(d.nama)}</td>
                     <td class="px-4 py-3">${escapeHTML(d.hp)}</td>
-                    <td class="px-4 py-3 text-xs">${escapeHTML(d.tgl_sim)}</td>
-                    <td class="px-4 py-3 text-xs">${escapeHTML(d.tgl_hsse)}</td>
-                    <td class="px-4 py-3 text-xs">${escapeHTML(d.tgl_idcard)}</td>
+                    <td class="px-4 py-3 text-xs">${formatTanggalID(d.tgl_sim)}</td>
+                    <td class="px-4 py-3 text-xs">${formatTanggalID(d.tgl_hsse)}</td>
+                    <td class="px-4 py-3 text-xs">${formatTanggalID(d.tgl_idcard)}</td>
                     <td class="px-4 py-3 text-right space-x-1">
                       <button type="button" onclick="window.viewDriverDetail('${d.id}')" class="px-2.5 py-1 bg-blue-50 text-blue-700 rounded-lg text-xs" title="Lihat Rincian"><i class="fa-solid fa-eye"></i> Rincian</button>
                       ${canWriteOperasional() ? `
@@ -3093,9 +3111,9 @@
       window.openDetailModal(`Rincian Driver - ${d.nama}`, [
         ["Nama Driver", escapeHTML(d.nama)],
         ["No. HP", escapeHTML(d.hp)],
-        ["Masa Berlaku SIM", escapeHTML(d.tgl_sim)],
-        ["Masa Berlaku HSSE", escapeHTML(d.tgl_hsse)],
-        ["Masa Berlaku ID Card", escapeHTML(d.tgl_idcard)]
+        ["Masa Berlaku SIM", formatTanggalID(d.tgl_sim)],
+        ["Masa Berlaku HSSE", formatTanggalID(d.tgl_hsse)],
+        ["Masa Berlaku ID Card", formatTanggalID(d.tgl_idcard)]
       ]);
     };
 
@@ -3254,7 +3272,7 @@
         const totVol = list.reduce((s, d) => s + toNum(d.volume_liter), 0);
         return {
           headers: ["Nomor Surat", "No. DO", "Jenis", "Tanggal", "Customer", "Tujuan", "Nopol", "Driver", "BBM", "Volume (L)", "Status"],
-          rows: list.map((d) => [escapeHTML(d.no_surat || "-"), escapeHTML(d.no_do), escapeHTML(d.jenis_do || "Transportir"), escapeHTML(d.tanggal), escapeHTML(d.customerNama), escapeHTML(d.tujuan), escapeHTML(d.armadaNopol), escapeHTML(d.driverNama), escapeHTML(d.jenis_bbm), toNum(d.volume_liter).toLocaleString("id-ID"), escapeHTML(d.status)]),
+          rows: list.map((d) => [escapeHTML(d.no_surat || "-"), escapeHTML(d.no_do), escapeHTML(d.jenis_do || "Transportir"), formatTanggalID(d.tanggal), escapeHTML(d.customerNama), escapeHTML(d.tujuan), escapeHTML(d.armadaNopol), escapeHTML(d.driverNama), escapeHTML(d.jenis_bbm), toNum(d.volume_liter).toLocaleString("id-ID"), escapeHTML(d.status)]),
           summaryHtml: `<div class="p-2 bg-slate-100 border border-slate-300 text-xs font-bold text-right">Total Volume Terfilter: ${totVol.toLocaleString("id-ID")} Liter</div>`
         };
       };
@@ -3292,7 +3310,7 @@
                         <div class="font-bold">${escapeHTML(d.no_do)}</div>
                         <span class="inline-block mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold ${jenisLabel === "Penjualan" ? "bg-indigo-100 text-indigo-700" : "bg-slate-100 text-slate-600"}">${escapeHTML(jenisLabel)}</span>
                       </td>
-                      <td class="px-4 py-3 text-xs">${escapeHTML(d.tanggal)}</td>
+                      <td class="px-4 py-3 text-xs">${formatTanggalID(d.tanggal)}</td>
                       <td class="px-4 py-3"><div class="font-semibold">${escapeHTML(d.customerNama)}</div><div class="text-xs text-slate-500">${escapeHTML(d.tujuan)}</div></td>
                       <td class="px-4 py-3"><div class="font-medium">${escapeHTML(d.armadaNopol)} (${escapeHTML(d.armadaJenis)})</div><div class="text-xs text-slate-500">${escapeHTML(d.driverNama)}</div></td>
                       <td class="px-4 py-3">${escapeHTML(d.jenis_bbm)}<br><span class="text-xs font-semibold">${toNum(d.volume_liter).toLocaleString("id-ID")} L</span></td>
@@ -3331,7 +3349,7 @@
         ["Jenis DO", escapeHTML(d.jenis_do || "Transportir")],
         ["Nomor Surat", escapeHTML(d.no_surat || "-")],
         ["No. DO", itemsText],
-        ["Tanggal", escapeHTML(d.tanggal)],
+        ["Tanggal", formatTanggalID(d.tanggal)],
         ["Customer", escapeHTML(d.customerNama)],
         ["Tujuan Pengiriman", escapeHTML(d.tujuan)],
         ["Armada", armadaInfo],
@@ -3944,10 +3962,7 @@
 
       const logoSrc = cs.logo || DEFAULT_COMPANY_LOGO;
       const nomorSurat = d.no_surat || d.no_do || "-";
-      const parsedDate = parseLocalDateStart(d.tanggal);
-      const formattedDate = parsedDate
-        ? parsedDate.toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })
-        : (d.tanggal || "-");
+      const formattedDate = formatTanggalID(d.tanggal);
 
       const items = Array.isArray(d.do_items) && d.do_items.length > 0
         ? d.do_items.map((it, idx) => ({
@@ -4241,7 +4256,7 @@
         const totBiaya = list.reduce((s, m) => s + toNum(m.total_biaya), 0);
         return {
           headers: ["Tanggal", "Armada", "Keterangan", "Sparepart Digunakan", "Biaya Jasa", "Total Biaya"],
-          rows: list.map((m) => [escapeHTML(m.tanggal), escapeHTML(m.armadaNopol), escapeHTML(m.keterangan), escapeHTML(m.sparepartNama || "-"), formatRp(m.biaya_jasa), formatRp(m.total_biaya)]),
+          rows: list.map((m) => [formatTanggalID(m.tanggal), escapeHTML(m.armadaNopol), escapeHTML(m.keterangan), escapeHTML(m.sparepartNama || "-"), formatRp(m.biaya_jasa), formatRp(m.total_biaya)]),
           summaryHtml: `<div class="p-2 bg-slate-100 border border-slate-300 text-xs font-bold text-right">Total Biaya Perbaikan: ${formatRp(totBiaya)}</div>`
         };
       };
@@ -4268,7 +4283,7 @@
               <tbody class="divide-y divide-slate-100">
                 ${pg.items.map((m) => `
                   <tr class="hover:bg-slate-50">
-                    <td class="px-4 py-3 text-xs">${escapeHTML(m.tanggal)}</td>
+                    <td class="px-4 py-3 text-xs">${formatTanggalID(m.tanggal)}</td>
                     <td class="px-4 py-3 font-bold">${escapeHTML(m.armadaNopol)}</td>
                     <td class="px-4 py-3">${escapeHTML(m.keterangan)}</td>
                     <td class="px-4 py-3 text-xs">${escapeHTML(m.sparepartNama || "-")}</td>
@@ -4294,7 +4309,7 @@
         ? m.items.map((it) => `${escapeHTML(it.nama_barang)} (${it.qty} ${escapeHTML(it.satuan || "Pcs")}) &mdash; ${it.sumber === "beli_langsung" ? "Beli Langsung" : "Stok Gudang"} @ ${formatRp(it.harga_satuan)} = <b>${formatRp(it.subtotal)}</b>`).join("<br>")
         : escapeHTML(m.sparepartNama || "-");
       window.openDetailModal(`Rincian Perbaikan - ${m.armadaNopol}`, [
-        ["Tanggal", escapeHTML(m.tanggal)],
+        ["Tanggal", formatTanggalID(m.tanggal)],
         ["Armada", escapeHTML(m.armadaNopol)],
         ["Keterangan Perbaikan", escapeHTML(m.keterangan)],
         ["Rincian Sparepart / Item", itemsHtml],
@@ -4649,7 +4664,7 @@
         const totRp = list.reduce((s, p) => s + toNum(p.total_harga), 0);
         return {
           headers: ["Tanggal", "No. SO", "Depot", "Jenis BBM", "Volume (L)", "Harga/L", "Total Tebus"],
-          rows: list.map((p) => [escapeHTML(p.tanggal), escapeHTML(p.no_so), escapeHTML(p.depot), escapeHTML(p.jenis_bbm), toNum(p.volume_liter).toLocaleString("id-ID"), formatRp(p.harga_beli_liter), formatRp(p.total_harga)]),
+          rows: list.map((p) => [formatTanggalID(p.tanggal), escapeHTML(p.no_so), escapeHTML(p.depot), escapeHTML(p.jenis_bbm), toNum(p.volume_liter).toLocaleString("id-ID"), formatRp(p.harga_beli_liter), formatRp(p.total_harga)]),
           summaryHtml: `<div class="p-2 bg-slate-100 border border-slate-300 text-xs font-bold text-right">Total Volume: ${totVol.toLocaleString("id-ID")} L | Total Penebusan: ${formatRp(totRp)}</div>`
         };
       };
@@ -4677,7 +4692,7 @@
               <tbody class="divide-y divide-slate-100">
                 ${pg.items.map((p) => `
                   <tr class="hover:bg-slate-50">
-                    <td class="px-4 py-3 text-xs">${escapeHTML(p.tanggal)}</td>
+                    <td class="px-4 py-3 text-xs">${formatTanggalID(p.tanggal)}</td>
                     <td class="px-4 py-3 font-bold">${escapeHTML(p.no_so)}</td>
                     <td class="px-4 py-3 text-xs">${escapeHTML(p.depot)}</td>
                     <td class="px-4 py-3">${escapeHTML(p.jenis_bbm)}<br><span class="text-xs font-semibold">${toNum(p.volume_liter).toLocaleString("id-ID")} L</span></td>
@@ -4701,7 +4716,7 @@
       const p = state.db.penebusan_bbm?.[id];
       if (!p) return;
       window.openDetailModal(`Rincian Penebusan BBM - ${p.no_so}`, [
-        ["Tanggal", escapeHTML(p.tanggal)],
+        ["Tanggal", formatTanggalID(p.tanggal)],
         ["No. SO", escapeHTML(p.no_so)],
         ["Depot / Terminal", escapeHTML(p.depot)],
         ["Jenis BBM", escapeHTML(p.jenis_bbm)],
@@ -4778,7 +4793,7 @@
           headers: ["No. Invoice", "Tanggal", "Jatuh Tempo", "Customer", "Total Tagihan", "Terbayar", "Sisa Piutang", "Status"],
           rows: list.map((i) => {
             const sisa = Math.max(0, toNum(i.total_tagihan) - toNum(i.terbayar));
-            return [escapeHTML(i.no_inv), escapeHTML(i.tanggal), escapeHTML(i.jatuh_tempo), escapeHTML(i.customerNama), formatRp(i.total_tagihan), formatRp(i.terbayar), formatRp(sisa), escapeHTML(i.status)];
+            return [escapeHTML(i.no_inv), formatTanggalID(i.tanggal), formatTanggalID(i.jatuh_tempo), escapeHTML(i.customerNama), formatRp(i.total_tagihan), formatRp(i.terbayar), formatRp(sisa), escapeHTML(i.status)];
           }),
           summaryHtml: `<div class="p-2 bg-slate-100 border border-slate-300 text-xs font-bold text-right">Total Tagihan: ${formatRp(totTagihan)} | Terbayar: ${formatRp(totBayar)} | Sisa Piutang: ${formatRp(totSisa)}</div>`
         };
@@ -4808,7 +4823,7 @@
                 ${pg.items.map((i) => `
                   <tr class="hover:bg-slate-50">
                     <td class="px-4 py-3 font-bold">${escapeHTML(i.no_inv)}</td>
-                    <td class="px-4 py-3 text-xs">${escapeHTML(i.tanggal)}<br><span class="text-slate-400">JT: ${escapeHTML(i.jatuh_tempo)}</span></td>
+                    <td class="px-4 py-3 text-xs">${formatTanggalID(i.tanggal)}<br><span class="text-slate-400">JT: ${formatTanggalID(i.jatuh_tempo)}</span></td>
                     <td class="px-4 py-3 font-semibold">${escapeHTML(i.customerNama)}<br><span class="text-xs text-slate-500 font-normal">${escapeHTML(i.tujuan || "-")}</span></td>
                     <td class="px-4 py-3 font-bold">${formatRp(i.total_tagihan)}</td>
                     <td class="px-4 py-3 text-emerald-700 font-medium">${formatRp(i.terbayar)}</td>
@@ -4850,8 +4865,8 @@
           ];
       window.openDetailModal(`Rincian Invoice - ${i.no_inv}`, [
         ["No. Invoice", escapeHTML(i.no_inv)],
-        ["Tanggal", escapeHTML(i.tanggal)],
-        ["Jatuh Tempo", escapeHTML(i.jatuh_tempo)],
+        ["Tanggal", formatTanggalID(i.tanggal)],
+        ["Jatuh Tempo", formatTanggalID(i.jatuh_tempo)],
         ["Customer", escapeHTML(i.customerNama)],
         ["Tujuan", escapeHTML(i.tujuan || "-")],
         ["Daftar DO", escapeHTML(doList)],
@@ -5149,7 +5164,7 @@
         return `
           <tr>
             <td class="border border-slate-400 p-2 text-center">${idx + 1}</td>
-            <td class="border border-slate-400 p-2">${escapeHTML(d.no_do || "-")} (${escapeHTML(d.tanggal || "")})</td>
+            <td class="border border-slate-400 p-2">${escapeHTML(d.no_do || "-")} (${formatTanggalID(d.tanggal || "")})</td>
             <td class="border border-slate-400 p-2">${escapeHTML(d.jenis_bbm || "BBM")} - ${escapeHTML(d.tujuan || "")}</td>
             <td class="border border-slate-400 p-2 text-right">${vol.toLocaleString("id-ID")} L</td>
             <td class="border border-slate-400 p-2 text-right">${formatRp(tot)}</td>
@@ -5181,8 +5196,8 @@
               <p>${escapeHTML(cust.alamat || "-")}</p>
             </div>
             <div class="text-right">
-              <p>Tanggal Invoice: <b>${escapeHTML(inv.tanggal)}</b></p>
-              <p>Jatuh Tempo: <b>${escapeHTML(inv.jatuh_tempo)}</b></p>
+              <p>Tanggal Invoice: <b>${formatTanggalID(inv.tanggal)}</b></p>
+              <p>Jatuh Tempo: <b>${formatTanggalID(inv.jatuh_tempo)}</b></p>
               <p>Status: <b>${escapeHTML(inv.status)}</b></p>
             </div>
           </div>
@@ -5224,7 +5239,7 @@
           <div class="flex justify-between text-xs mt-10">
             <div><p>Pembayaran Transfer ke Rekening Perusahaan.</p></div>
             <div class="text-center">
-              <p>${escapeHTML(cs.kota || "Palembang")}, ${escapeHTML(inv.tanggal)}</p>
+              <p>${escapeHTML(cs.kota || "Palembang")}, ${formatTanggalID(inv.tanggal)}</p>
               <p class="mt-14 font-bold underline">${escapeHTML(cs.pimpinan || "Muhammad Husin")}</p>
               <p class="text-[11px] text-slate-500">${escapeHTML(cs.jabatan_pimpinan || "Direktur Utama")}</p>
             </div>
@@ -5259,7 +5274,7 @@
         const totPay = list.reduce((s, p) => s + toNum(p.nominal), 0);
         return {
           headers: ["Tanggal", "No. Invoice", "Metode", "Catatan", "Nominal"],
-          rows: list.map((p) => [escapeHTML(p.tanggal), escapeHTML(p.no_inv), escapeHTML(p.metode), escapeHTML(p.catatan || "-"), formatRp(p.nominal)]),
+          rows: list.map((p) => [formatTanggalID(p.tanggal), escapeHTML(p.no_inv), escapeHTML(p.metode), escapeHTML(p.catatan || "-"), formatRp(p.nominal)]),
           summaryHtml: `<div class="p-2 bg-slate-100 border border-slate-300 text-xs font-bold text-right">Total Pembayaran Masuk: ${formatRp(totPay)}</div>`
         };
       };
@@ -5287,7 +5302,7 @@
               <tbody class="divide-y divide-slate-100">
                 ${pg.items.map((p) => `
                   <tr class="hover:bg-slate-50">
-                    <td class="px-4 py-3 text-xs">${escapeHTML(p.tanggal)}</td>
+                    <td class="px-4 py-3 text-xs">${formatTanggalID(p.tanggal)}</td>
                     <td class="px-4 py-3 font-bold">${escapeHTML(p.no_inv)}</td>
                     <td class="px-4 py-3">${escapeHTML(p.metode)}</td>
                     <td class="px-4 py-3 font-bold text-emerald-700">${formatRp(p.nominal)}</td>
@@ -5309,7 +5324,7 @@
       const p = state.db.payments?.[id];
       if (!p) return;
       window.openDetailModal(`Rincian Pembayaran - ${p.no_inv}`, [
-        ["Tanggal Pembayaran", escapeHTML(p.tanggal)],
+        ["Tanggal Pembayaran", formatTanggalID(p.tanggal)],
         ["No. Invoice", escapeHTML(p.no_inv)],
         ["Metode Pembayaran", escapeHTML(p.metode)],
         ["Nominal Dibayar", `<b class="text-emerald-700">${formatRp(p.nominal)}</b>`],
@@ -5327,7 +5342,7 @@
             </select>
           </div>
           <div class="grid grid-cols-2 gap-3">
-            <div><label class="block text-xs font-semibold mb-1">Tanggal</label><input type="date" id="pay-tgl" value="${todayISO()}" required class="w-full px-3 py-2 border rounded-xl text-sm"></div>
+            <div><label class="block text-xs font-semibold mb-1">Tanggal</label><input type="date" id="pay-tgl" value="${formatTanggalID(todayISO())}" required class="w-full px-3 py-2 border rounded-xl text-sm"></div>
             <div><label class="block text-xs font-semibold mb-1">Metode</label><input type="text" id="pay-met" value="Transfer Bank Mandiri" required class="w-full px-3 py-2 border rounded-xl text-sm"></div>
           </div>
           <div class="grid grid-cols-2 gap-3">
@@ -5435,7 +5450,7 @@
         const totExp = list.reduce((s, ex) => s + toNum(ex.nominal), 0);
         return {
           headers: ["Tanggal", "Golongan PSAK", "Kategori", "Keterangan", "Status", "Nominal"],
-          rows: list.map((ex) => [escapeHTML(ex.tanggal), escapeHTML(getExpensePsakGroup(ex)), escapeHTML(ex.kategori), escapeHTML(ex.keterangan), escapeHTML(ex.status || "Lunas"), formatRp(ex.nominal)]),
+          rows: list.map((ex) => [formatTanggalID(ex.tanggal), escapeHTML(getExpensePsakGroup(ex)), escapeHTML(ex.kategori), escapeHTML(ex.keterangan), escapeHTML(ex.status || "Lunas"), formatRp(ex.nominal)]),
           summaryHtml: `<div class="p-2 bg-slate-100 border border-slate-300 text-xs font-bold text-right">Total Pengeluaran Terfilter: ${formatRp(totExp)}</div>`
         };
       };
@@ -5477,7 +5492,7 @@
                   const isTagihanVendor = ex.source === "tagihan_vendor";
                   return `
                     <tr class="hover:bg-slate-50">
-                      <td class="px-4 py-3 text-xs">${escapeHTML(ex.tanggal)}</td>
+                      <td class="px-4 py-3 text-xs">${formatTanggalID(ex.tanggal)}</td>
                       <td class="px-4 py-3">
                         <span class="px-2 py-0.5 rounded-full text-xs font-semibold ${isAutoDO ? "bg-amber-100 text-amber-800" : isTagihanVendor ? "bg-indigo-100 text-indigo-800" : "bg-slate-100 text-slate-700"}">${escapeHTML(ex.kategori)}</span>
                         <div class="text-[11px] text-slate-400 mt-0.5">${escapeHTML(psakGrp)}</div>
@@ -5507,7 +5522,7 @@
       const ex = state.db.expenses?.[id];
       if (!ex) return;
       window.openDetailModal(`Rincian Pengeluaran`, [
-        ["Tanggal", escapeHTML(ex.tanggal)],
+        ["Tanggal",formatTanggalID(ex.tanggal)],
         ["Golongan PSAK", escapeHTML(getExpensePsakGroup(ex))],
         ["Kategori", escapeHTML(ex.kategori)],
         ["Keterangan", escapeHTML(ex.keterangan)],
@@ -5785,7 +5800,7 @@
           <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4 text-sm">
             <div class="border-b pb-3">
               <h2 class="text-lg font-bold text-slate-800">Laporan Laba Rugi Komprehensif (Standar PSAK)</h2>
-              <p class="text-xs text-slate-500">Periode: ${escapeHTML(f.start || "Awal")} s/d ${escapeHTML(f.end || "Akhir")}</p>
+              <p class="text-xs text-slate-500">Periode: ${f.start ? formatTanggalID(f.start) : "Awal"} s/d ${f.end ? formatTanggalID(f.end) : "Akhir"}</p>
             </div>
             <div class="space-y-1.5">
               <p class="font-bold text-slate-700 uppercase text-xs">Pendapatan Usaha</p>
@@ -5875,7 +5890,7 @@
           <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4 text-sm">
             <div class="border-b pb-3">
               <h2 class="text-lg font-bold text-slate-800">Neraca / Laporan Posisi Keuangan (PSAK 1)</h2>
-              <p class="text-xs text-slate-500">Per Tanggal: ${escapeHTML(cutoffEnd || todayISO())}</p>
+             <p class="text-xs text-slate-500">Per Tanggal: ${formatTanggalID(cutoffEnd || todayISO())}</p>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div class="space-y-2">
