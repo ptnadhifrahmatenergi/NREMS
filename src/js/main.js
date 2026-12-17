@@ -2,7 +2,7 @@ import {auth,db,DB_ROOT} from "./firebase.js";
 import {onAuthStateChanged,signInWithEmailAndPassword,signOut,updatePassword,EmailAuthProvider,reauthenticateWithCredential} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {ref,get,update} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import {$,toast,esc} from "./utils.js";
-import {seedCompanySettings,addAudit} from "./db.js";
+import {seedCompanySettings,addAudit,nextNumber} from "./db.js";
 import {setSession,navigate,renderNavigation,getSession} from "./ui.js";
 
 let currentSession=null;
@@ -49,3 +49,16 @@ async function openProfile(){
     }catch(err){toast("Gagal: "+err.message)}
   };
 }
+
+window.testSequence = async () => {
+  try {
+    const nomor = await nextNumber("TEST");
+    console.log("HASIL NOMOR OTOMATIS:", nomor);
+    toast("Nomor otomatis berhasil: " + nomor);
+    return nomor;
+  } catch (err) {
+    console.error("SEQUENCE ERROR:", err);
+    toast("Gagal: " + err.message);
+    throw err;
+  }
+};
