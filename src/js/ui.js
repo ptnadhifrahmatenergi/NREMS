@@ -50,7 +50,21 @@ async function crud(key){
   };
   $("#searchRows").oninput=e=>draw(e.target.value);draw();
   $("#exportRows").onclick=()=>csvDownload(`${key}.csv`,rows.map(({id,...x})=>x));
-  if($("#addRow"))$("#addRow").onclick=()=>formModal(key,null,{});
+  const addButton = $("#addRow");
+
+if (addButton) {
+  addButton.type = "button";
+
+  addButton.addEventListener("click", () => {
+    try {
+      console.log("Tambah Data diklik:", key);
+      formModal(key, null, {});
+    } catch (error) {
+      console.error("Gagal membuka form:", error);
+      toast("Gagal membuka form: " + error.message);
+    }
+  });
+}
 }
 async function deleteRow(key,id){
   if(!confirm("Hapus data ini? Pastikan tidak ada transaksi terkait."))return;
