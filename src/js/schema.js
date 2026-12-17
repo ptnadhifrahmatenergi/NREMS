@@ -87,6 +87,17 @@ export const erpRelations = {
       displayField: "nama",
       legacyField: "customer"
     },
+    customer_destinations: {
+  customerId: {
+    target: "customers",
+    displayField: "nama"
+  }
+},
+    destinationId: {
+  target: "customer_destinations",
+  displayField: "namaTujuan",
+  legacyField: "tujuan"
+},
     productId: {
       target: "products",
       displayField: "nama",
