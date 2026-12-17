@@ -50,15 +50,4 @@ async function openProfile(){
   };
 }
 
-window.testSequence = async () => {
-  try {
-    const nomor = await nextNumber("TEST");
-    console.log("HASIL NOMOR OTOMATIS:", nomor);
-    toast("Nomor otomatis berhasil: " + nomor);
-    return nomor;
-  } catch (err) {
-    console.error("SEQUENCE ERROR:", err);
-    toast("Gagal: " + err.message);
-    throw err;
-  }
-};
+
