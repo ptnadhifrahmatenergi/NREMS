@@ -1,1 +1,97 @@
-
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "NRE_SYSTEM_DB_V2": {
+      ".read": false,
+      ".write": false,
+      "users": {
+        ".read": "auth != null && root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'admin'",
+        "$uid": {
+          ".read": "auth != null && (auth.uid == $uid || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'admin')",
+          ".write": "auth != null && root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'admin'"
+        }
+      },
+      "company_settings": {
+        ".read": "auth != null",
+        ".write": "auth != null && root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'admin'"
+      },
+      "audit_logs": {
+        "$id": {
+          ".read": "auth != null && (root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'admin' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'owner')",
+          ".write": "auth != null && !data.exists() && newData.child('actorId').val() == auth.uid"
+        }
+      },
+      "messages": {
+        "$messageId": {
+          ".read": "auth != null && (data.child('senderId').val() == auth.uid || data.child('receiverId').val() == auth.uid)",
+          ".write": "auth != null && ((!data.exists() && newData.child('senderId').val() == auth.uid) || (data.child('senderId').val() == auth.uid && newData.child('senderId').val() == auth.uid) || (data.child('receiverId').val() == auth.uid && newData.child('receiverId').val() == data.child('receiverId').val()))"
+        }
+      },
+      "internal_fleet": {
+        ".read": "auth != null && (root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'admin' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'operasional' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'owner')",
+        ".write": "auth != null && (root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'admin' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'operasional')"
+      },
+      "vendors": {
+        ".read": "auth != null && (root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'admin' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'operasional' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'owner')",
+        ".write": "auth != null && (root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'admin' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'operasional')"
+      },
+      "drivers": {
+        ".read": "auth != null && (root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'admin' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'operasional' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'owner')",
+        ".write": "auth != null && (root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'admin' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'operasional')"
+      },
+      "customers": {
+        ".read": "auth != null && (root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'admin' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'finance' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'owner')",
+        ".write": "auth != null && (root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'admin' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'finance')"
+      },
+      "products": {
+        ".read": "auth != null && (root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'admin' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'finance' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'owner')",
+        ".write": "auth != null && (root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'admin' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'finance')"
+      },
+      "delivery_orders": {
+        ".read": "auth != null && (root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'admin' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'operasional' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'finance' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'owner')",
+        ".write": "auth != null && (root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'admin' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'operasional' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'finance')"
+      },
+      "purchases": {
+        ".read": "auth != null && (root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'admin' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'finance' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'owner')",
+        ".write": "auth != null && (root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'admin' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'finance')"
+      },
+      "sales": {
+        ".read": "auth != null && (root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'admin' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'finance' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'owner')",
+        ".write": "auth != null && (root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'admin' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'finance')"
+      },
+      "invoices": {
+        ".read": "auth != null && (root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'admin' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'finance' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'owner')",
+        ".write": "auth != null && (root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'admin' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'finance')"
+      },
+      "payments": {
+        ".read": "auth != null && (root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'admin' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'finance' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'owner')",
+        ".write": "auth != null && (root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'admin' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'finance')"
+      },
+      "vendor_bills": {
+        ".read": "auth != null && (root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'admin' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'finance' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'owner')",
+        ".write": "auth != null && (root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'admin' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'finance')"
+      },
+      "driver_advances": {
+        ".read": "auth != null && (root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'admin' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'finance' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'owner')",
+        ".write": "auth != null && (root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'admin' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'finance')"
+      },
+      "expenses": {
+        ".read": "auth != null && (root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'admin' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'finance' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'owner')",
+        ".write": "auth != null && (root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'admin' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'finance')"
+      },
+      "journals": {
+        ".read": "auth != null && (root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'admin' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'finance' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'owner')",
+        ".write": "auth != null && (root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'admin' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'finance')"
+      },
+      "warehouse": {
+        ".read": "auth != null && (root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'admin' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'operasional' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'owner')",
+        ".write": "auth != null && (root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'admin' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'operasional')"
+      },
+      "repairs": {
+        ".read": "auth != null && (root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'admin' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'operasional' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'owner')",
+        ".write": "auth != null && (root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'admin' || root.child('NRE_SYSTEM_DB_V2/users').child(auth.uid).child('role').val() == 'operasional')"
+      }
+    }
+  }
+}
