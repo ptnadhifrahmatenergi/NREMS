@@ -46,12 +46,17 @@ console.log("CRUD DIPANGGIL:",key);
   $("#content").innerHTML=`<div class="panel"><div class="toolbar"><input id="searchRows" class="field" placeholder="Cari data..."><div><button id="exportRows" class="btn secondary">Ekspor CSV</button> ${canEdit?'<button id="addRow" class="btn primary">＋ Tambah Data</button>':''}</div></div>
   <div class="table-wrap"><table class="data-table"><thead><tr>${fields.map(x=>`<th>${esc(x.label)}</th>`).join("")}<th>Aksi</th></tr></thead><tbody id="rowsBody"></tbody></table></div></div>`;
   const draw=q=>{const filtered=rows.filter(r=>JSON.stringify(r).toLowerCase().includes((q||"").toLowerCase()));$("#rowsBody").innerHTML=filtered.map(r=>`<tr>${fields.map(f=>`<td>${esc(f.type==="date"?dateText(r[f.key]):r[f.key]??"-")}</td>`).join("")}<td class="actions">${canEdit?`<button class="link-btn" data-edit="${esc(r.id)}">Edit</button><button class="link-btn del" data-del="${esc(r.id)}">Hapus</button>`:'<span class="badge">Read-only</span>'}</td></tr>`).join("")||`<tr><td colspan="${fields.length+1}" class="empty">Belum ada data</td></tr>`;
-   document.querySelectorAll("#rowsBody [data-edit]").forEach(b => {
-  b.onclick = () => formModal(
-    key,
-    b.dataset.edit,
-    rows.find(x => x.id === b.dataset.edit)
-  );
+  document.querySelectorAll("#rowsBody [data-edit]").forEach(b => {
+  b.onclick = () => {
+    formModal(
+      key,
+      b.dataset.edit,
+      rows.find(x => x.id === b.dataset.edit)
+    ).catch(err => {
+      console.error(err);
+      toast("Gagal membuka formulir: " + err.message);
+    });
+  };
 });
 
 document.querySelectorAll("#rowsBody [data-del]").forEach(b => {
@@ -66,8 +71,10 @@ if (addButton) {
   addButton.addEventListener("click", function () {
     alert("TOMBOL TAMBAH DATA BERFUNGSI");
 
-    formModal(key, null, {});
-  });
+  formModal(key, null, {}).catch(err => {
+  console.error(err);
+  toast("Gagal membuka formulir: " + err.message);
+});
 }
 
 }
@@ -75,28 +82,275 @@ async function deleteRow(key,id){
   if(!confirm("Hapus data ini? Pastikan tidak ada transaksi terkait."))return;
   await erase(`${key}/${id}`);await addAudit(session,"DELETE",modules[key].label,`Menghapus data ${id}`);toast("Data dihapus");navigate(active,navigate);
 }
-function formModal(key,id,data){
-  const m=modules[key],fields=m.fields;
-  const html=fields.map(f=>`<label>${esc(f.label)}<input name="${f.key}" type="${f.type}" ${f.required?"required":""} value="${esc(data[f.key]??"")}"></label>`).join("");
-  $("#modalRoot").innerHTML=`<div class="modal-backdrop"><form id="dataForm" class="modal"><h2>${id?"Edit":"Tambah"} ${esc(m.label)}</h2><div class="form-grid">${html}</div><div class="modal-actions"><button type="button" class="btn secondary" id="cancelModal">Batal</button><button class="btn primary">Simpan</button></div></form></div>`;
-  $("#cancelModal").onclick=()=>$("#modalRoot").innerHTML="";
-  $("#dataForm").onsubmit=async e=>{
-    e.preventDefault();const raw=Object.fromEntries(new FormData(e.target));
-    for(const f of fields)if(f.type==="number"&&raw[f.key]!=="")raw[f.key]=Number(raw[f.key]);
-    if(key==="invoices"){raw.total=Number(raw.subtotal||0)+Number(raw.ppn||0)+Number(raw.pajakLain||0);raw.paid=Number(data.paid||0);raw.remaining=raw.total-raw.paid}
-    if(["sales","purchases"].includes(key)){
-      const tax=calcTax({qty:raw.qty,price:raw.harga,ppnRate:Number(raw.ppnRate||0),pbbkbRate:Number(raw.pbbkbRate||0)});
-      raw.subtotal=tax.subtotal;raw.ppn=tax.ppn;raw.pbbkb=tax.pbbkb;raw.total=tax.total;
+async function formModal(key, id, data = {}) {
+  const m = modules[key];
+  const fields = m.fields || [];
+
+  // Ambil master data hanya untuk Delivery Order
+  let master = {
+    customers: {},
+    products: {},
+    internal_fleet: {},
+    vendors: {},
+    drivers: {}
+  };
+
+  if (key === "delivery_orders") {
+    const nodes = Object.keys(master);
+    const values = await Promise.all(nodes.map(read));
+
+    master = Object.fromEntries(
+      nodes.map((node, i) => [node, values[i]])
+    );
+  }
+
+  const optionList = (records, labelField, selectedId, legacyText = "") => {
+    let html = `<option value="">-- Pilih --</option>`;
+
+    if (legacyText && !selectedId) {
+      html += `<option value="legacy" selected>${esc(legacyText)} (Data lama)</option>`;
     }
-    if(key==="payments"){
-      if(id) throw new Error("Pembayaran yang sudah tercatat tidak boleh diedit. Buat pembalik/koreksi melalui prosedur Finance.");
-      await recordPayment(session,{...raw,jumlah:Number(raw.jumlah)});
-      $("#modalRoot").innerHTML="";toast("Pembayaran dicatat dan saldo invoice diperbarui");await navigate(key,navigate);return;
+
+    for (const [recordId, record] of Object.entries(records || {})) {
+      html += `
+        <option value="${esc(recordId)}"
+          ${selectedId === recordId ? "selected" : ""}>
+          ${esc(record[labelField] || recordId)}
+        </option>`;
     }
-    const record={...raw,updatedAt:Date.now(),...(id?{}:{createdAt:Date.now(),createdBy:session.uid})};
-    if(id)await patch(`${key}/${id}`,record);else await create(key,record);
-    await addAudit(session,id?"UPDATE":"CREATE",m.label,`${id?"Mengubah":"Menambah"} ${m.label}`);
-    $("#modalRoot").innerHTML="";toast("Data berhasil disimpan");await navigate(key,navigate);
+
+    return html;
+  };
+
+  const html = fields.map(f => {
+    if (key === "delivery_orders") {
+
+      if (f.key === "customer") {
+        return `
+          <label>${esc(f.label)}
+            <select name="customerId" required>
+              ${optionList(master.customers, "nama", data.customerId, data.customer)}
+            </select>
+          </label>`;
+      }
+
+      if (f.key === "produk") {
+        return `
+          <label>${esc(f.label)}
+            <select name="productId">
+              ${optionList(master.products, "nama", data.productId, data.produk)}
+            </select>
+          </label>`;
+      }
+
+      if (f.key === "driver") {
+        return `
+          <label>${esc(f.label)}
+            <select name="driverId">
+              ${optionList(master.drivers, "nama", data.driverId, data.driver)}
+            </select>
+          </label>`;
+      }
+
+      if (f.key === "armada") {
+        let options = `<option value="">-- Pilih Armada --</option>`;
+
+        if (data.armada && !data.fleetId && !data.vendorId) {
+          options += `<option value="legacy" selected>${esc(data.armada)} (Data lama)</option>`;
+        }
+
+        options += `<optgroup label="Armada Internal">`;
+
+        for (const [rid, r] of Object.entries(master.internal_fleet || {})) {
+          options += `
+            <option value="fleet:${esc(rid)}"
+              ${data.fleetId === rid ? "selected" : ""}>
+              ${esc(r.unit || rid)}
+            </option>`;
+        }
+
+        options += `</optgroup><optgroup label="Vendor Angkut">`;
+
+        for (const [rid, r] of Object.entries(master.vendors || {})) {
+          options += `
+            <option value="vendor:${esc(rid)}"
+              ${data.vendorId === rid ? "selected" : ""}>
+              ${esc(r.nama || rid)}
+            </option>`;
+        }
+
+        options += `</optgroup>`;
+
+        return `
+          <label>${esc(f.label)}
+            <select name="armadaChoice">
+              ${options}
+            </select>
+          </label>`;
+      }
+    }
+
+    return `
+      <label>${esc(f.label)}
+        <input name="${f.key}"
+          type="${f.type}"
+          ${f.required ? "required" : ""}
+          value="${esc(data[f.key] ?? "")}">
+      </label>`;
+  }).join("");
+
+  $("#modalRoot").innerHTML = `
+    <div class="modal-backdrop">
+      <form id="dataForm" class="modal">
+        <h2>${id ? "Edit" : "Tambah"} ${esc(m.label)}</h2>
+        <div class="form-grid">${html}</div>
+        <div class="modal-actions">
+          <button type="button" class="btn secondary" id="cancelModal">Batal</button>
+          <button class="btn primary">Simpan</button>
+        </div>
+      </form>
+    </div>`;
+
+  $("#cancelModal").onclick = () => {
+    $("#modalRoot").innerHTML = "";
+  };
+
+  $("#dataForm").onsubmit = async e => {
+    e.preventDefault();
+
+    const raw = Object.fromEntries(new FormData(e.target));
+
+    for (const f of fields) {
+      if (f.type === "number" && raw[f.key] !== "") {
+        raw[f.key] = Number(raw[f.key]);
+      }
+    }
+
+    // Konversi pilihan dropdown menjadi ID dan snapshot teks
+    if (key === "delivery_orders") {
+
+      const resolveChoice = (field, target, labelField) => {
+        const selected = raw[field];
+
+        if (selected && selected !== "legacy") {
+          const record = master[target][selected];
+
+          if (!record) {
+            throw new Error("Data master tidak ditemukan: " + target);
+          }
+
+          raw[field] = selected;
+          raw[field.replace("Id", "")] = record[labelField] || "";
+        } else {
+          delete raw[field];
+
+          if (selected === "legacy") {
+            raw[field.replace("Id", "")] = data[field.replace("Id", "")] || "";
+          } else {
+            raw[field.replace("Id", "")] = "";
+          }
+        }
+      };
+
+      resolveChoice("customerId", "customers", "nama");
+      resolveChoice("productId", "products", "nama");
+      resolveChoice("driverId", "drivers", "nama");
+
+      const armadaChoice = raw.armadaChoice;
+      delete raw.armadaChoice;
+
+      if (armadaChoice?.startsWith("fleet:")) {
+        const rid = armadaChoice.slice(6);
+        const record = master.internal_fleet[rid];
+
+        if (!record) throw new Error("Armada internal tidak ditemukan.");
+
+        raw.fleetId = rid;
+        raw.vendorId = "";
+        raw.armada = record.unit || "";
+
+      } else if (armadaChoice?.startsWith("vendor:")) {
+        const rid = armadaChoice.slice(7);
+        const record = master.vendors[rid];
+
+        if (!record) throw new Error("Vendor tidak ditemukan.");
+
+        raw.vendorId = rid;
+        raw.fleetId = "";
+        raw.armada = record.nama || "";
+
+      } else if (armadaChoice !== "legacy") {
+        raw.fleetId = "";
+        raw.vendorId = "";
+        raw.armada = "";
+      }
+    }
+
+    if (key === "invoices") {
+      raw.total =
+        Number(raw.subtotal || 0) +
+        Number(raw.ppn || 0) +
+        Number(raw.pajakLain || 0);
+
+      raw.paid = Number(data.paid || 0);
+      raw.remaining = raw.total - raw.paid;
+    }
+
+    if (["sales", "purchases"].includes(key)) {
+      const tax = calcTax({
+        qty: raw.qty,
+        price: raw.harga,
+        ppnRate: Number(raw.ppnRate || 0),
+        pbbkbRate: Number(raw.pbbkbRate || 0)
+      });
+
+      raw.subtotal = tax.subtotal;
+      raw.ppn = tax.ppn;
+      raw.pbbkb = tax.pbbkb;
+      raw.total = tax.total;
+    }
+
+    if (key === "payments") {
+      if (id) {
+        throw new Error("Pembayaran yang sudah tercatat tidak boleh diedit.");
+      }
+
+      await recordPayment(session, {
+        ...raw,
+        jumlah: Number(raw.jumlah)
+      });
+
+      $("#modalRoot").innerHTML = "";
+      toast("Pembayaran dicatat dan saldo invoice diperbarui");
+      await navigate(key, navigate);
+      return;
+    }
+
+    const record = {
+      ...raw,
+      updatedAt: Date.now(),
+      ...(id ? {} : {
+        createdAt: Date.now(),
+        createdBy: session.uid
+      })
+    };
+
+    if (id) {
+      await patch(`${key}/${id}`, record);
+    } else {
+      await create(key, record);
+    }
+
+    await addAudit(
+      session,
+      id ? "UPDATE" : "CREATE",
+      m.label,
+      `${id ? "Mengubah" : "Menambah"} ${m.label}`
+    );
+
+    $("#modalRoot").innerHTML = "";
+    toast("Data berhasil disimpan");
+    await navigate(key, navigate);
   };
 }
 async function users(){
