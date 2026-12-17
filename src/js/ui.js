@@ -41,6 +41,10 @@ export function renderNavigation(onNavigate) {
     nav.append(b);
   }
 }
+function refreshNavigation() {
+  const go = key => navigate(key, go);
+  return go;
+}
 export async function navigate(key,onNavigate){
   if(!modules[key]?.roles.includes(session.profile.role)){toast("Akses tidak diizinkan");return}
   active=key;renderNavigation(onNavigate);
@@ -106,7 +110,7 @@ if (addButton) {
 
 async function deleteRow(key,id) {
   if(!confirm("Hapus data ini? Pastikan tidak ada transaksi terkait."))return;
-  await erase(`${key}/${id}`);await addAudit(session,"DELETE",modules[key].label,`Menghapus data ${id}`);toast("Data dihapus");navigate(active,navigate);
+  await erase(`${key}/${id}`);await addAudit(session,"DELETE",modules[key].label,`Menghapus data ${id}`);toast("Data dihapus");navigate(active,refreshNavigation());
 }
 async function formModal(key, id, data = {}) {
   const m = modules[key];
@@ -503,7 +507,7 @@ if (!isMasterActive(record)) {
 
       $("#modalRoot").innerHTML = "";
       toast("Pembayaran dicatat dan saldo invoice diperbarui");
-      await navigate(key, navigate);
+      await navigate(key, refreshnavigation());
       return;
     }
 
@@ -531,7 +535,7 @@ if (!isMasterActive(record)) {
 
     $("#modalRoot").innerHTML = "";
     toast("Data berhasil disimpan");
-    await navigate(key, navigate);
+    await navigate(key, refreshnavigation());
   };
 }
 async function users(){
