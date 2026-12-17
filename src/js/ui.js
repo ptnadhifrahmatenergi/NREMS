@@ -3,7 +3,9 @@ import {modules,roleNames} from "./schema.js";
 import {read,create,patch,erase,addAudit} from "./db.js";
 import {buildProfitLoss,calcTax,recordPayment} from "./finance.js";
 let session=null, active="dashboard", cache={};
-
+function isMasterActive(record) {
+  return String(record?.status || "Aktif").toLowerCase() === "aktif";
+}
 export function setSession(s){session=s}
 export function getSession(){return session}
 export function renderNavigation(onNavigate) {
@@ -142,19 +144,24 @@ if (key === "customer_destinations") {
 }
 
   const optionList = (records, labelField, selectedId, legacyText = "") => {
-    let html = `<option value="">-- Pilih --</option>`;
+  let html = `<option value="">-- Pilih --</option>`;
 
-    if (legacyText && !selectedId) {
-      html += `<option value="legacy" selected>${esc(legacyText)} (Data lama)</option>`;
-    }
+  if (legacyText && !selectedId) {
+    html += `<option value="legacy" selected>${esc(legacyText)} (Data lama)</option>`;
+  }
 
-    for (const [recordId, record] of Object.entries(records || {})) {
-      html += `
-        <option value="${esc(recordId)}"
-          ${selectedId === recordId ? "selected" : ""}>
-          ${esc(record[labelField] || recordId)}
-        </option>`;
-    }
+  for (const [recordId, record] of Object.entries(records || {})) {
+    if (!isMasterActive(record)) continue;
+
+    html += `
+      <option value="${esc(recordId)}"
+        ${selectedId === recordId ? "selected" : ""}>
+        ${esc(record[labelField] || recordId)}
+      </option>`;
+  }
+
+  return html;
+};
 
     return html;
   };
@@ -214,6 +221,7 @@ if (f.key === "tujuan") {
         options += `<optgroup label="Armada Internal">`;
 
         for (const [rid, r] of Object.entries(master.internal_fleet || {})) {
+          if (!isMasterActive(r))continue;
           options += `
             <option value="fleet:${esc(rid)}"
               ${data.fleetId === rid ? "selected" : ""}>
@@ -224,6 +232,7 @@ if (f.key === "tujuan") {
         options += `</optgroup><optgroup label="Vendor Angkut">`;
 
         for (const [rid, r] of Object.entries(master.vendors || {})) {
+           if (!isMasterActive(r))continue;
           options += `
             <option value="vendor:${esc(rid)}"
               ${data.vendorId === rid ? "selected" : ""}>
@@ -294,7 +303,7 @@ if (key === "delivery_orders") {
       master.customer_destinations || {}
     )) {
       if (destination.customerId !== customerId) continue;
-      if (destination.status === "Nonaktif") continue;
+       if (!isMasterActive(destination))continue;
 
       options += `
         <option value="${esc(rid)}"
@@ -360,6 +369,25 @@ if (key === "delivery_orders") {
   resolveChoice("customerId", "customers", "nama", "customer");
   resolveChoice("productId", "products", "nama", "produk");
   resolveChoice("driverId", "drivers", "nama", "driver");
+      const checks = [
+  ["customerId", "customers", "Customer"],
+  ["productId", "products", "Produk"],
+  ["driverId", "drivers", "Driver"]
+];
+
+for (const [field, target, label] of checks) {
+  const selected = raw[field];
+
+  if (!selected || selected === "legacy") continue;
+
+  const record = master[target][selected];
+
+  if (!record || !isMasterActive(record)) {
+    throw new Error(
+      label + " tidak aktif atau tidak ditemukan."
+    );
+  }
+}
 
   // Tujuan harus milik Customer yang dipilih
   const destinationId = raw.destinationId;
@@ -371,6 +399,9 @@ if (key === "delivery_orders") {
     if (!destination) {
       throw new Error("Tujuan Customer tidak ditemukan.");
     }
+    if (!isMasterActive(destination)) {
+  throw new Error("Tujuan Customer sudah Nonaktif.");
+}
 
     if (destination.customerId !== customerId) {
       throw new Error("Tujuan tidak sesuai dengan Customer.");
@@ -397,7 +428,9 @@ if (key === "delivery_orders") {
     const record = master.internal_fleet[rid];
 
     if (!record) throw new Error("Armada internal tidak ditemukan.");
-
+if (!isMasterActive(record)) {
+  throw new Error("Armada Internal sudah Nonaktif.");
+}
     raw.fleetId = rid;
     raw.vendorId = "";
     raw.armada = record.unit || "";
@@ -407,7 +440,9 @@ if (key === "delivery_orders") {
     const record = master.vendors[rid];
 
     if (!record) throw new Error("Vendor tidak ditemukan.");
-
+if (!isMasterActive(record)) {
+  throw new Error("Vendor sudah Nonaktif.");
+}
     raw.vendorId = rid;
     raw.fleetId = "";
     raw.armada = record.nama || "";
