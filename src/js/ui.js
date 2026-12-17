@@ -115,3 +115,5 @@ async function companySettings(){
   $("#content").innerHTML=`<form id="companyForm" class="panel form-grid"><label>Nama Perusahaan<input name="nama" value="${esc(s.nama||"")}"></label><label>Tagline<input name="tagline" value="${esc(s.tagline||"")}"></label><label class="wide">Alamat<textarea name="alamat">${esc(s.alamat||"")}</textarea></label><label>Telepon<input name="telepon" value="${esc(s.telepon||"")}"></label><label>Email<input name="email" value="${esc(s.email||"")}"></label><label>NPWP<input name="npwp" value="${esc(s.npwp||"")}"></label><label>Kota tanda tangan<input name="kota" value="${esc(s.kota||"") }"></label><label>Pimpinan<input name="pimpinan" value="${esc(s.pimpinan||"")}"></label><div class="wide"><button class="btn primary">Simpan pengaturan</button></div></form>`;
   $("#companyForm").onsubmit=async e=>{e.preventDefault();const obj=Object.fromEntries(new FormData(e.target));await patch("company_settings",obj);await addAudit(session,"UPDATE","Pengaturan Perusahaan","Memperbarui identitas perusahaan");toast("Pengaturan disimpan")};
 }
+console.log("NRE UI VERSION TEST 2026");
+alert("UI.JS TERBARU BERHASIL DIMUAT");
