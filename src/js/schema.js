@@ -6,6 +6,17 @@ export const modules = {
   vendors:{label:"Vendor Angkut",group:"Operasional",roles:["admin","operasional","owner"],fields:[f("nama","Nama Vendor","text",true),f("kontak","Kontak"),f("unit","Jumlah Armada","number"),f("status","Status")]},
   drivers:{label:"Driver",group:"Operasional",roles:["admin","operasional","owner"],fields:[f("nama","Nama Driver","text",true),f("sim","Masa Berlaku SIM","date"),f("hsse","Masa Berlaku HSSE","date"),f("idcard","Masa Berlaku ID Card","date"),f("telepon","No. HP")]},
   customers:{label:"Customer & Tujuan",group:"Komersial",roles:["admin","finance","owner"],fields:[f("nama","Nama Customer","text",true),f("tujuan","Tujuan"),f("alamat","Alamat Tujuan"),f("tarif","Tarif Angkut / Liter","number"),f("status","Status")]},
+  customer_destinations: {
+  label: "Tujuan Customer",
+  group: "Master Data",
+  roles: ["admin", "operasional", "finance", "owner"],
+  fields: [
+    f("customerId", "Customer", "text", true),
+    f("namaTujuan", "Nama Tujuan", "text", true),
+    f("alamat", "Alamat Tujuan"),
+    f("status", "Status")
+  ]
+},
   products:{label:"Produk BBM",group:"Komersial",roles:["admin","finance","owner"],fields:[f("kode","Kode Produk","text",true),f("nama","Nama Produk","text",true),f("satuan","Satuan"),f("aktif","Status")]},
   delivery_orders:{label:"Delivery Order",group:"Transaksi",roles:["admin","operasional","finance","owner"],fields:[f("nomor","Nomor DO / SJ","text",true),f("tanggal","Tanggal","date",true),f("customer","Customer","text",true),f("tujuan","Tujuan"),f("produk","Produk BBM"),f("qty","Quantity (Liter)","number",true),f("armada","Armada / Vendor"),f("driver","Driver"),f("status","Status")]},
   purchases:{label:"Pembelian BBM",group:"Transaksi",roles:["admin","finance","owner"],fields:[f("nomor","Nomor Pembelian","text",true),f("tanggal","Tanggal","date",true),f("supplier","Supplier","text",true),f("produk","Produk"),f("qty","Quantity (Liter)","number",true),f("harga","Harga / Liter","number",true),f("subtotal","Subtotal","number"),f("ppnRate","Tarif PPN (%)","number"),f("pbbkbRate","Tarif PBBKB (%)","number"),f("ppn","PPN","number"),f("pbbkb","PBBKB","number"),f("total","Total","number"),f("status","Status")]},
