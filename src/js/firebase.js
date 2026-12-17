@@ -3,14 +3,17 @@ import { getAuth } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-aut
 import { getDatabase } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
 // Ganti nilai ini dengan konfigurasi proyek Firebase perusahaan.
-export const firebaseConfig = {
-  apiKey: "ISI_API_KEY",
-  authDomain: "ISI_PROJECT.firebaseapp.com",
-  databaseURL: "https://ISI_PROJECT-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "ISI_PROJECT",
-  storageBucket: "ISI_PROJECT.firebasestorage.app",
-  messagingSenderId: "ISI_SENDER_ID",
-  appId: "ISI_APP_ID"
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
+const firebaseConfig = {
+  apiKey: "AIzaSyCQKbHNa53uvvAVMOdwjjZZFfD7tanpimU",
+  authDomain: "nrems-25af9.firebaseapp.com",
+  databaseURL: "https://nrems-25af9-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "nrems-25af9",
+  storageBucket: "nrems-25af9.firebasestorage.app",
+  messagingSenderId: "152156055327",
+  appId: "1:152156055327:web:d9d97e997aebeb68e7b22a",
+  measurementId: "G-3RMLM74VKC"
+  appId: "1:152156055327:web:d9d97e997aebeb68e7b22a"
 };
 export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
