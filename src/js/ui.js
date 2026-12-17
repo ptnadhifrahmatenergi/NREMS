@@ -28,7 +28,7 @@ function heading(title,sub="Kelola data perusahaan"){$("#pageTitle").textContent
 function stat(title,value,sub="") {return `<div class="panel stat"><small>${title}</small><strong>${value}</strong><span>${sub}</span></div>`}
 async function dashboard(){
   heading("Dashboard","Ringkasan aktivitas perusahaan");
-  const nodes=["delivery_orders","invoices","sales","purchases","expenses","internal_fleet","drivers","notifications"];
+  const nodes=["delivery_orders","invoices","sales","purchases","expenses","internal_fleet","drivers"];
   const vals=await Promise.all(nodes.map(read));cache=Object.fromEntries(nodes.map((n,i)=>[n,vals[i]]));
   const dos=Object.values(cache.delivery_orders),inv=Object.values(cache.invoices),sales=Object.values(cache.sales);
   const liters=dos.reduce((a,x)=>a+Number(x.qty||0),0)+sales.reduce((a,x)=>a+Number(x.qty||0),0);
