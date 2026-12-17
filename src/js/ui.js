@@ -1,0 +1,108 @@
+import { $,esc,money,number,dateText,toast,csvDownload,today } from "./utils.js";
+import {modules,roleNames} from "./schema.js";
+import {read,create,patch,erase,addAudit} from "./db.js";
+import {buildProfitLoss,calcTax,recordPayment} from "./finance.js";
+let session=null, active="dashboard", cache={};
+
+export function setSession(s){session=s}
+export function getSession(){return session}
+export function renderNavigation(onNavigate){
+  const nav=$("#navMenu");nav.innerHTML="";
+  let group="";
+  for(const [key,m] of Object.entries(modules)){
+    if(!m.roles.includes(session.profile.role))continue;
+    if(m.group!==group){group=m.group;const h=document.createElement("div");h.className="nav-group";h.textContent=group;nav.append(h)}
+    const b=document.createElement("button");b.className="nav-item"+(active===key?" active":"");b.textContent=m.label;b.onclick=()=>onNavigate(key);nav.append(b);
+  }
+}
+export async function navigate(key,onNavigate){
+  if(!modules[key]?.roles.includes(session.profile.role)){toast("Akses tidak diizinkan");return}
+  active=key;renderNavigation(onNavigate);
+  if(key==="dashboard")return dashboard();
+  if(key==="reports")return reports();
+  if(key==="users")return users();
+  if(key==="company_settings")return companySettings();
+  return crud(key);
+}
+function heading(title,sub="Kelola data perusahaan"){$("#pageTitle").textContent=title;$("#pageSub").textContent=sub}
+function stat(title,value,sub="") {return `<div class="panel stat"><small>${title}</small><strong>${value}</strong><span>${sub}</span></div>`}
+async function dashboard(){
+  heading("Dashboard","Ringkasan aktivitas perusahaan");
+  const nodes=["delivery_orders","invoices","sales","purchases","expenses","internal_fleet","drivers","notifications"];
+  const vals=await Promise.all(nodes.map(read));cache=Object.fromEntries(nodes.map((n,i)=>[n,vals[i]]));
+  const dos=Object.values(cache.delivery_orders),inv=Object.values(cache.invoices),sales=Object.values(cache.sales);
+  const liters=dos.reduce((a,x)=>a+Number(x.qty||0),0)+sales.reduce((a,x)=>a+Number(x.qty||0),0);
+  const outstanding=inv.reduce((a,x)=>a+Number(x.remaining??(Number(x.total||0)-Number(x.paid||0))),0);
+  $("#content").innerHTML=`<div class="cards">${stat("Delivery Order",dos.length,"Total tercatat")}${stat("Volume BBM",number(liters)+" L","DO + penjualan BBM")}${stat("Invoice",inv.length,"Dokumen penagihan")}${stat("Piutang",money(outstanding),"Sisa tagihan")}</div>
+  <div class="panel"><h2>Ringkasan operasional</h2><div class="report-row"><span>Armada internal</span><b>${Object.keys(cache.internal_fleet||{}).length}</b></div><div class="report-row"><span>Driver terdaftar</span><b>${Object.keys(cache.drivers||{}).length}</b></div><div class="report-row"><span>Penjualan BBM</span><b>${money(sales.reduce((a,x)=>a+Number(x.total||0),0))}</b></div></div>
+  <div class="notice">Dashboard ini menghitung data yang tercatat di modul. Pastikan data demo telah dibersihkan sebelum penggunaan produksi.</div>`;
+}
+async function crud(key){
+  const m=modules[key];heading(m.label,"Data tersimpan pada Firebase Realtime Database");
+  const rows=Object.entries(await read(key)).map(([id,x])=>({id,...x}));
+  const canEdit=session.profile.role!=="owner";
+  const fields=m.fields||[];
+  $("#content").innerHTML=`<div class="panel"><div class="toolbar"><input id="searchRows" class="field" placeholder="Cari data..."><div><button id="exportRows" class="btn secondary">Ekspor CSV</button> ${canEdit?'<button id="addRow" class="btn primary">＋ Tambah Data</button>':''}</div></div>
+  <div class="table-wrap"><table class="data-table"><thead><tr>${fields.map(x=>`<th>${esc(x.label)}</th>`).join("")}<th>Aksi</th></tr></thead><tbody id="rowsBody"></tbody></table></div></div>`;
+  const draw=q=>{const filtered=rows.filter(r=>JSON.stringify(r).toLowerCase().includes((q||"").toLowerCase()));$("#rowsBody").innerHTML=filtered.map(r=>`<tr>${fields.map(f=>`<td>${esc(f.type==="date"?dateText(r[f.key]):r[f.key]??"-")}</td>`).join("")}<td class="actions">${canEdit?`<button class="link-btn" data-edit="${esc(r.id)}">Edit</button><button class="link-btn del" data-del="${esc(r.id)}">Hapus</button>`:'<span class="badge">Read-only</span>'}</td></tr>`).join("")||`<tr><td colspan="${fields.length+1}" class="empty">Belum ada data</td></tr>`;
+    $("#rowsBody [data-edit]").forEach(b=>b.onclick=()=>formModal(key,b.dataset.edit,rows.find(x=>x.id===b.dataset.edit)));
+    $("#rowsBody [data-del]").forEach(b=>b.onclick=()=>deleteRow(key,b.dataset.del));
+  };
+  $("#searchRows").oninput=e=>draw(e.target.value);draw();
+  $("#exportRows").onclick=()=>csvDownload(`${key}.csv`,rows.map(({id,...x})=>x));
+  if($("#addRow"))$("#addRow").onclick=()=>formModal(key,null,{});
+}
+async function deleteRow(key,id){
+  if(!confirm("Hapus data ini? Pastikan tidak ada transaksi terkait."))return;
+  await erase(`${key}/${id}`);await addAudit(session,"DELETE",modules[key].label,`Menghapus data ${id}`);toast("Data dihapus");navigate(active,navigate);
+}
+function formModal(key,id,data){
+  const m=modules[key],fields=m.fields;
+  const html=fields.map(f=>`<label>${esc(f.label)}<input name="${f.key}" type="${f.type}" ${f.required?"required":""} value="${esc(data[f.key]??"")}"></label>`).join("");
+  $("#modalRoot").innerHTML=`<div class="modal-backdrop"><form id="dataForm" class="modal"><h2>${id?"Edit":"Tambah"} ${esc(m.label)}</h2><div class="form-grid">${html}</div><div class="modal-actions"><button type="button" class="btn secondary" id="cancelModal">Batal</button><button class="btn primary">Simpan</button></div></form></div>`;
+  $("#cancelModal").onclick=()=>$("#modalRoot").innerHTML="";
+  $("#dataForm").onsubmit=async e=>{
+    e.preventDefault();const raw=Object.fromEntries(new FormData(e.target));
+    for(const f of fields)if(f.type==="number"&&raw[f.key]!=="")raw[f.key]=Number(raw[f.key]);
+    if(key==="invoices"){raw.total=Number(raw.subtotal||0)+Number(raw.ppn||0)+Number(raw.pajakLain||0);raw.paid=Number(data.paid||0);raw.remaining=raw.total-raw.paid}
+    if(["sales","purchases"].includes(key)){
+      const tax=calcTax({qty:raw.qty,price:raw.harga,ppnRate:Number(raw.ppnRate||0),pbbkbRate:Number(raw.pbbkbRate||0)});
+      raw.subtotal=tax.subtotal;raw.ppn=tax.ppn;raw.pbbkb=tax.pbbkb;raw.total=tax.total;
+    }
+    if(key==="payments"){
+      if(id) throw new Error("Pembayaran yang sudah tercatat tidak boleh diedit. Buat pembalik/koreksi melalui prosedur Finance.");
+      await recordPayment(session,{...raw,jumlah:Number(raw.jumlah)});
+      $("#modalRoot").innerHTML="";toast("Pembayaran dicatat dan saldo invoice diperbarui");await navigate(key,navigate);return;
+    }
+    const record={...raw,updatedAt:Date.now(),...(id?{}:{createdAt:Date.now(),createdBy:session.uid})};
+    if(id)await patch(`${key}/${id}`,record);else await create(key,record);
+    await addAudit(session,id?"UPDATE":"CREATE",m.label,`${id?"Mengubah":"Menambah"} ${m.label}`);
+    $("#modalRoot").innerHTML="";toast("Data berhasil disimpan");await navigate(key,navigate);
+  };
+}
+async function users(){
+  heading("Manajemen User","Kelola profil dan role pengguna");
+  const data=await read("users"),rows=Object.entries(data);
+  $("#content").innerHTML=`<div class="panel"><div class="notice">Pembuatan akun Authentication dilakukan melalui Firebase Console atau proses Admin SDK tepercaya. Menu ini hanya mengelola profil role pengguna.</div><div class="table-wrap"><table class="data-table"><thead><tr><th>Nama</th><th>Email</th><th>Role</th><th>Status</th><th>Aksi</th></tr></thead><tbody>${rows.map(([id,u])=>`<tr><td>${esc(u.nama)}</td><td>${esc(u.email)}</td><td>${esc(roleNames[u.role]||u.role)}</td><td>${u.active===false?"Nonaktif":"Aktif"}</td><td><button class="link-btn" data-user="${id}">Edit profil</button></td></tr>`).join("")}</tbody></table></div></div>`;
+  $("#content [data-user]").forEach(b=>b.onclick=()=>userEdit(b.dataset.user,data[b.dataset.user]));
+}
+function userEdit(uid,u){
+  $("#modalRoot").innerHTML=`<div class="modal-backdrop"><form id="userEdit" class="modal"><h2>Edit profil pengguna</h2><div class="form-grid"><label class="wide">Nama<input name="nama" required value="${esc(u.nama||"")}"></label><label>Email<input value="${esc(u.email||"")}" disabled></label><label>Role<select name="role">${["admin","operasional","finance","owner"].map(r=>`<option value="${r}" ${u.role===r?"selected":""}>${roleNames[r]}</option>`).join("")}</select></label><label>Status<select name="active"><option value="true" ${u.active!==false?"selected":""}>Aktif</option><option value="false" ${u.active===false?"selected":""}>Nonaktif</option></select></label></div><div class="modal-actions"><button type="button" id="cancelUser" class="btn secondary">Batal</button><button class="btn primary">Simpan</button></div></form></div>`;
+  $("#cancelUser").onclick=()=>$("#modalRoot").innerHTML="";
+  $("#userEdit").onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));f.active=f.active==="true";await patch(`users/${uid}`,f);await addAudit(session,"UPDATE","Manajemen User",`Mengubah profil ${u.email}`);$("#modalRoot").innerHTML="";toast("Profil diperbarui");users()};
+}
+async function reports(){
+  heading("Laporan & Analitik","Ringkasan berdasarkan data transaksi");
+  const keys=["sales","invoices","expenses","vendor_bills","driver_advances","purchases"];
+  const vals=await Promise.all(keys.map(read));const data=Object.fromEntries(keys.map((k,i)=>[k,vals[i]]));
+  const pl=buildProfitLoss(data);
+  $("#content").innerHTML=`<div class="cards">${stat("Pendapatan",money(pl.revenue),"Penjualan BBM + invoice")}${stat("Biaya",money(pl.cost),"Pengeluaran + tagihan vendor + uang jalan")}${stat("Estimasi Laba/Rugi",money(pl.profit),"Sebelum penyesuaian akuntansi")}${stat("Pembelian BBM",money(Object.values(data.purchases).reduce((a,x)=>a+Number(x.total||0),0)),"Nilai pembelian tercatat")}</div>
+  <div class="panel"><h2>Laporan laba rugi sederhana</h2><div class="report-row"><span>Penjualan BBM</span><b>${money(pl.sales)}</b></div><div class="report-row"><span>Pendapatan invoice transportir</span><b>${money(pl.transportIncome)}</b></div><div class="report-row"><span>Total pendapatan</span><b>${money(pl.revenue)}</b></div><div class="report-row"><span>Pengeluaran</span><b>${money(pl.expenses)}</b></div><div class="report-row"><span>Tagihan vendor</span><b>${money(pl.vendorBills)}</b></div><div class="report-row"><span>Uang jalan</span><b>${money(pl.driverAdvances)}</b></div><div class="report-row"><b>Estimasi laba/rugi</b><b>${money(pl.profit)}</b></div><p class="muted">Belum merupakan laporan keuangan final PSAK. Perlu rekonsiliasi, pemetaan akun, persediaan, HPP, pajak, akrual, dan jurnal penyesuaian.</p><button id="printReport" class="btn primary">Cetak laporan</button></div>`;
+  $("#printReport").onclick=()=>window.print();
+}
+async function companySettings(){
+  heading("Pengaturan Perusahaan","Identitas perusahaan");
+  const s=await read("company_settings");
+  $("#content").innerHTML=`<form id="companyForm" class="panel form-grid"><label>Nama Perusahaan<input name="nama" value="${esc(s.nama||"")}"></label><label>Tagline<input name="tagline" value="${esc(s.tagline||"")}"></label><label class="wide">Alamat<textarea name="alamat">${esc(s.alamat||"")}</textarea></label><label>Telepon<input name="telepon" value="${esc(s.telepon||"")}"></label><label>Email<input name="email" value="${esc(s.email||"")}"></label><label>NPWP<input name="npwp" value="${esc(s.npwp||"")}"></label><label>Kota tanda tangan<input name="kota" value="${esc(s.kota||"") }"></label><label>Pimpinan<input name="pimpinan" value="${esc(s.pimpinan||"")}"></label><div class="wide"><button class="btn primary">Simpan pengaturan</button></div></form>`;
+  $("#companyForm").onsubmit=async e=>{e.preventDefault();const obj=Object.fromEntries(new FormData(e.target));await patch("company_settings",obj);await addAudit(session,"UPDATE","Pengaturan Perusahaan","Memperbarui identitas perusahaan");toast("Pengaturan disimpan")};
+}
