@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#101b32">
+  <title>NRE ERP Management System</title>
+  <link rel="stylesheet" href="./src/css/app.css">
+</head>
+<body>
+  <section id="loginView" class="login-wrap">
+    <form id="loginForm" class="login-card">
+      <div class="brand"><div class="brand-mark">N</div><div><b id="loginCompany">NRE MANAGEMENT SYSTEM</b><small>Transportir BBM & Keagenan Energi</small></div></div>
+      <h1>Masuk ke akun</h1>
+      <p class="muted">Gunakan akun Firebase Authentication perusahaan.</p>
+      <label>Email<input id="loginEmail" type="email" autocomplete="username" required></label>
+      <label>Password<input id="loginPassword" type="password" autocomplete="current-password" required></label>
+      <button class="btn primary" type="submit">Masuk</button>
+      <p id="loginError" class="error"></p>
+      <small class="muted">Akun harus dibuat di Firebase Authentication dan memiliki profil pada node users.</small>
+    </form>
+  </section>
+
+  <div id="appView" class="app hidden">
+    <aside class="sidebar">
+      <div class="brand side-brand"><div class="brand-mark">N</div><div><b id="sideCompany">NRE</b><small>ERP MANAGEMENT</small></div></div>
+      <nav id="navMenu"></nav>
+      <div class="side-footer">
+        <b id="sideUser"></b><small id="sideRole"></small>
+        <button id="profileBtn" class="nav-item">⚙ Profil Saya</button>
+        <button id="logoutBtn" class="nav-item danger-text">↪ Keluar</button>
+      </div>
+    </aside>
+    <main class="main">
+      <header class="topbar"><div><h1 id="pageTitle">Dashboard</h1><p id="pageSub" class="muted">Ringkasan aktivitas perusahaan</p></div><div class="top-user" id="topUser"></div></header>
+      <section id="content" class="content"></section>
+    </main>
+  </div>
+  <div id="modalRoot"></div>
+  <div id="toast" class="toast hidden"></div>
+  <script type="module" src="./src/js/main.js"></script>
+</body>
+</html>
