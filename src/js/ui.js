@@ -38,6 +38,7 @@ async function dashboard(){
   <div class="notice">Dashboard ini menghitung data yang tercatat di modul. Pastikan data demo telah dibersihkan sebelum penggunaan produksi.</div>`;
 }
 async function crud(key){
+console.log("CRUD DIPANGGIL:",key);
   const m=modules[key];heading(m.label,"Data tersimpan pada Firebase Realtime Database");
   const rows=Object.entries(await read(key)).map(([id,x])=>({id,...x}));
   const canEdit=session.profile.role!=="owner";
@@ -51,7 +52,7 @@ async function crud(key){
   $("#searchRows").oninput=e=>draw(e.target.value);draw();
   $("#exportRows").onclick=()=>csvDownload(`${key}.csv`,rows.map(({id,...x})=>x));
 const addButton = $("#addRow");
-
+console.log("ROMBOL ADD ROW:",addButton);
 if (addButton) {
   addButton.addEventListener("click", function () {
     alert("TOMBOL TAMBAH DATA BERFUNGSI");
