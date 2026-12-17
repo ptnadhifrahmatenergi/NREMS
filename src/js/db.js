@@ -6,8 +6,7 @@ import {
   set,
   update,
   remove,
-  push,
-  runTransaction
+  push
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
 import { getErpRelations } from "./schema.js";
@@ -47,12 +46,7 @@ export async function create(node, data) {
   return r.key;
 }
 
-export async function transact(node, updater) {
-  return runTransaction(
-    ref(db, path(node)),
-    updater
-  );
-}
+
 
 /* =====================================================
    AUDIT LOG
