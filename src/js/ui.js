@@ -165,6 +165,21 @@ if (key === "customer_destinations") {
   };
 
   const html = fields.map(f => {
+    if (f.key === "status" || f.key === "aktif") {
+  return `
+    <label>${esc(f.label)}
+      <select name="${f.key}">
+        <option value="Aktif"
+          ${String(data[f.key] || "Aktif").toLowerCase() === "aktif" ? "selected" : ""}>
+          Aktif
+        </option>
+        <option value="Nonaktif"
+          ${String(data[f.key] || "").toLowerCase() === "nonaktif" ? "selected" : ""}>
+          Nonaktif
+        </option>
+      </select>
+    </label>`;
+}
     if (key === "customer_destinations" && f.key === "customerId") {
   return `
     <label>${esc(f.label)}
