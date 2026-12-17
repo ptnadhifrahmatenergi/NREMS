@@ -95,14 +95,26 @@ async function formModal(key, id, data = {}) {
     drivers: {}
   };
 
-  if (key === "delivery_orders") {
-    const nodes = Object.keys(master);
-    const values = await Promise.all(nodes.map(read));
+ if (key === "delivery_orders") {
+  const nodes = [
+    "customers",
+    "products",
+    "internal_fleet",
+    "vendors",
+    "drivers",
+    "customer_destinations"
+  ];
 
-    master = Object.fromEntries(
-      nodes.map((node, i) => [node, values[i]])
-    );
-  }
+  const values = await Promise.all(nodes.map(read));
+
+  master = Object.fromEntries(
+    nodes.map((node, i) => [node, values[i]])
+  );
+}
+
+if (key === "customer_destinations") {
+  master.customers = await read("customers");
+}
 
   const optionList = (records, labelField, selectedId, legacyText = "") => {
     let html = `<option value="">-- Pilih --</option>`;
@@ -123,6 +135,14 @@ async function formModal(key, id, data = {}) {
   };
 
   const html = fields.map(f => {
+    if (key === "customer_destinations" && f.key === "customerId") {
+  return `
+    <label>${esc(f.label)}
+      <select name="customerId" required>
+        ${optionList(master.customers, "nama", data.customerId)}
+      </select>
+    </label>`;
+}
     if (key === "delivery_orders") {
 
       if (f.key === "customer") {
