@@ -6,21 +6,37 @@ let session=null, active="dashboard", cache={};
 
 export function setSession(s){session=s}
 export function getSession(){return session}
-export function renderNavigation(onNavigate){
-  const nav=$("#navMenu");nav.innerHTML="";
-  let group="";
-  for(const [key,m] of Object.entries(modules)){
-    if(!m.roles.includes(session.profile.role))continue;
-    if(m.group!==group){group=m.group;const h=document.createElement("div");h.className="nav-group";h.textContent=group;nav.append(h)}
-    const b=document.createElement("button");b.className="nav-item"+(active===key?" active":"");b.textContent=m.label;b.onclick = () => {
+export function renderNavigation(onNavigate) {
+  const nav = $("#navMenu");
+  nav.innerHTML = "";
+
   if (typeof onNavigate !== "function") {
-    console.error("onNavigate bukan fungsi:", onNavigate);
-    toast("Navigasi gagal. Silakan muat ulang aplikasi.");
+    console.error("renderNavigation menerima callback tidak valid:", onNavigate);
     return;
   }
 
-  onNavigate(key);
-};nav.append(b);
+  let group = "";
+
+  for (const [key, m] of Object.entries(modules)) {
+    if (!m.roles.includes(session.profile.role)) continue;
+
+    if (m.group !== group) {
+      group = m.group;
+      const h = document.createElement("div");
+      h.className = "nav-group";
+      h.textContent = group;
+      nav.append(h);
+    }
+
+    const b = document.createElement("button");
+    b.className = "nav-item" + (active === key ? " active" : "");
+    b.textContent = m.label;
+
+    b.onclick = () => {
+      onNavigate(key);
+    };
+
+    nav.append(b);
   }
 }
 export async function navigate(key,onNavigate){
