@@ -244,7 +244,47 @@ if (f.key === "tarifAngkut") {
         </div>
       </form>
     </div>`;
+// Dropdown tujuan mengikuti Customer yang dipilih
+if (key === "delivery_orders") {
+  const customerSelect = $("#doCustomer");
+  const destinationSelect = $("#doDestination");
 
+  const renderDestinations = () => {
+    const customerId = customerSelect.value;
+    const selectedDestination = data.destinationId || "";
+
+    let options = `<option value="">-- Pilih Tujuan --</option>`;
+
+    // Mempertahankan data tujuan lama saat edit
+    if (
+      data.tujuan &&
+      !data.destinationId &&
+      customerId === (data.customerId || "legacy")
+    ) {
+      options += `<option value="legacy" selected>
+        ${esc(data.tujuan)} (Data lama)
+      </option>`;
+    }
+
+    for (const [rid, destination] of Object.entries(
+      master.customer_destinations || {}
+    )) {
+      if (destination.customerId !== customerId) continue;
+      if (destination.status === "Nonaktif") continue;
+
+      options += `
+        <option value="${esc(rid)}"
+          ${selectedDestination === rid ? "selected" : ""}>
+          ${esc(destination.namaTujuan || rid)}
+        </option>`;
+    }
+
+    destinationSelect.innerHTML = options;
+  };
+
+  customerSelect.addEventListener("change", renderDestinations);
+  renderDestinations();
+}
   $("#cancelModal").onclick = () => {
     $("#modalRoot").innerHTML = "";
   };
@@ -263,62 +303,97 @@ if (f.key === "tarifAngkut") {
     // Konversi pilihan dropdown menjadi ID dan snapshot teks
     if (key === "delivery_orders") {
 
-      const resolveChoice = (field, target, labelField, legacyfield) => {
-        const selected = raw[field];
+  const resolveChoice = (
+    field,
+    target,
+    labelField,
+    legacyField
+  ) => {
+    const selected = raw[field];
 
-        if (selected && selected !== "legacy") {
-          const record = master[target][selected];
+    if (selected && selected !== "legacy") {
+      const record = master[target][selected];
 
-          if (!record) {
-            throw new Error("Data master tidak ditemukan: " + target);
-          }
+      if (!record) {
+        throw new Error("Data master tidak ditemukan: " + target);
+      }
 
-          raw[field] = selected;
-          raw[raw[legacyfield]] = record[labelField] || "";
-        } else {
-          delete raw[field];
+      raw[field] = selected;
+      raw[legacyField] = record[labelField] || "";
 
-          if (selected === "legacy") {
-           raw[legacyfield] = data[field.replace("Id", "")] || "";
-          } else {
-            raw[legacyfield] = "";
-          }
-        }
-      };
+    } else {
+      delete raw[field];
 
-      resolveChoice("customerId", "customers", "nama");
-      resolveChoice("productId", "products", "nama","produk");
-      resolveChoice("driverId", "drivers", "nama");
-
-      const armadaChoice = raw.armadaChoice;
-      delete raw.armadaChoice;
-
-      if (armadaChoice?.startsWith("fleet:")) {
-        const rid = armadaChoice.slice(6);
-        const record = master.internal_fleet[rid];
-
-        if (!record) throw new Error("Armada internal tidak ditemukan.");
-
-        raw.fleetId = rid;
-        raw.vendorId = "";
-        raw.armada = record.unit || "";
-
-      } else if (armadaChoice?.startsWith("vendor:")) {
-        const rid = armadaChoice.slice(7);
-        const record = master.vendors[rid];
-
-        if (!record) throw new Error("Vendor tidak ditemukan.");
-
-        raw.vendorId = rid;
-        raw.fleetId = "";
-        raw.armada = record.nama || "";
-
-      } else if (armadaChoice !== "legacy") {
-        raw.fleetId = "";
-        raw.vendorId = "";
-        raw.armada = "";
+      if (selected === "legacy") {
+        raw[legacyField] = data[legacyField] || "";
+      } else {
+        raw[legacyField] = "";
       }
     }
+  };
+
+  // Customer, produk, dan driver
+  resolveChoice("customerId", "customers", "nama", "customer");
+  resolveChoice("productId", "products", "nama", "produk");
+  resolveChoice("driverId", "drivers", "nama", "driver");
+
+  // Tujuan harus milik Customer yang dipilih
+  const destinationId = raw.destinationId;
+  const customerId = raw.customerId;
+
+  if (destinationId && destinationId !== "legacy") {
+    const destination = master.customer_destinations[destinationId];
+
+    if (!destination) {
+      throw new Error("Tujuan Customer tidak ditemukan.");
+    }
+
+    if (destination.customerId !== customerId) {
+      throw new Error("Tujuan tidak sesuai dengan Customer.");
+    }
+
+    raw.destinationId = destinationId;
+    raw.tujuan = destination.namaTujuan || "";
+    raw.alamatTujuan = destination.alamat || "";
+
+  } else if (destinationId === "legacy") {
+    delete raw.destinationId;
+    raw.tujuan = data.tujuan || "";
+
+  } else {
+    throw new Error("Pilih tujuan Customer terlebih dahulu.");
+  }
+
+  // Armada internal atau vendor
+  const armadaChoice = raw.armadaChoice;
+  delete raw.armadaChoice;
+
+  if (armadaChoice?.startsWith("fleet:")) {
+    const rid = armadaChoice.slice(6);
+    const record = master.internal_fleet[rid];
+
+    if (!record) throw new Error("Armada internal tidak ditemukan.");
+
+    raw.fleetId = rid;
+    raw.vendorId = "";
+    raw.armada = record.unit || "";
+
+  } else if (armadaChoice?.startsWith("vendor:")) {
+    const rid = armadaChoice.slice(7);
+    const record = master.vendors[rid];
+
+    if (!record) throw new Error("Vendor tidak ditemukan.");
+
+    raw.vendorId = rid;
+    raw.fleetId = "";
+    raw.armada = record.nama || "";
+
+  } else if (armadaChoice !== "legacy") {
+    raw.fleetId = "";
+    raw.vendorId = "";
+    raw.armada = "";
+  }
+}
 
     if (key === "invoices") {
       raw.total =
