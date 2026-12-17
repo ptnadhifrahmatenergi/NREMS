@@ -302,62 +302,7 @@ export async function checkReference(
   return Boolean(records[id]);
 }
 
-/* =====================================================
-   NOMOR TRANSAKSI OTOMATIS
 
-   Catatan:
-   Fungsi ini menggunakan node sequences.
-   Jangan aktifkan sebelum Firebase Rules untuk
-   sequences disiapkan dan diuji.
-===================================================== */
-
-export async function nextNumber(
-  prefix,
-  date = new Date()
-) {
-  if (!prefix) {
-    throw new Error("Prefix nomor transaksi wajib diisi.");
-  }
-
-  const safePrefix = String(prefix).replace(
-    /[^A-Za-z0-9_-]/g,
-    "_"
-  );
-
-  const year = date.getFullYear();
-  const month = String(
-    date.getMonth() + 1
-  ).padStart(2, "0");
-
-  const sequenceKey = `${safePrefix}_${year}${month}`;
-
-  const result = await transact(
-    `sequences/${sequenceKey}`,
-    current => {
-      const oldValue =
-        Number(current?.value || 0);
-
-      return {
-        value: oldValue + 1,
-        updatedAt: Date.now()
-      };
-    }
-  );
-
-  if (!result.committed || !result.snapshot.exists()) {
-    throw new Error(
-      "Gagal membuat nomor transaksi."
-    );
-  }
-
-  const sequence = Number(
-    result.snapshot.val().value
-  );
-
-  return `${safePrefix}-${year}${month}-${String(
-    sequence
-  ).padStart(5, "0")}`;
-}
 
 /* =====================================================
    PEMERIKSAAN DUPLIKASI NOMOR
