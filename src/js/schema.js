@@ -23,3 +23,321 @@ export const modules = {
   company_settings:{label:"Pengaturan Perusahaan",group:"Administrasi",roles:["admin"]}
 };
 export const roleNames={admin:"Admin",operasional:"Operasional",finance:"Finance",owner:"Owner"};
+/* =====================================================
+   NRE ERP CONFIGURATION
+   COMPATIBILITY PATCH V1
+   Tidak mengubah modules dan roleNames lama.
+===================================================== */
+
+export const ERP_CONFIG = {
+  systemName: "NRE Management System",
+  version: "2.1",
+
+  databaseRoot: "NRE_SYSTEM_DB_V2",
+
+  businessLines: {
+    transportir: true,
+    keagenan: true
+  },
+
+  invoice: {
+    mode: "automatic",
+    transportirTrigger: "delivery_completed",
+    keagenanTrigger: "delivery_completed",
+    preventDuplicate: true
+  },
+
+  inventory: {
+    modes: ["direct_drop", "stock"],
+    defaultMode: "direct_drop",
+    trackMovements: true
+  },
+
+  tax: {
+    mode: "configurable",
+    useEffectiveDate: true
+  },
+
+  currency: "IDR",
+  quantityUnit: "liter"
+};
+
+/* =====================================================
+   RELASI DATA ERP
+   ID menjadi referensi utama.
+   Field teks lama tetap dipertahankan.
+===================================================== */
+
+export const erpRelations = {
+  delivery_orders: {
+    customerId: {
+      target: "customers",
+      displayField: "nama",
+      legacyField: "customer"
+    },
+    productId: {
+      target: "products",
+      displayField: "nama",
+      legacyField: "produk"
+    },
+    fleetId: {
+      target: "internal_fleet",
+      displayField: "unit",
+      legacyField: "armada"
+    },
+    vendorId: {
+      target: "vendors",
+      displayField: "nama",
+      legacyField: "armada"
+    },
+    driverId: {
+      target: "drivers",
+      displayField: "nama",
+      legacyField: "driver"
+    }
+  },
+
+  purchases: {
+    supplierId: {
+      target: "suppliers",
+      displayField: "nama",
+      legacyField: "supplier"
+    },
+    productId: {
+      target: "products",
+      displayField: "nama",
+      legacyField: "produk"
+    }
+  },
+
+  sales: {
+    customerId: {
+      target: "customers",
+      displayField: "nama",
+      legacyField: "customer"
+    },
+    productId: {
+      target: "products",
+      displayField: "nama",
+      legacyField: "produk"
+    }
+  },
+
+  invoices: {
+    customerId: {
+      target: "customers",
+      displayField: "nama",
+      legacyField: "customer"
+    }
+  },
+
+  payments: {
+    invoiceId: {
+      target: "invoices",
+      displayField: "nomor"
+    }
+  },
+
+  vendor_bills: {
+    vendorId: {
+      target: "vendors",
+      displayField: "nama",
+      legacyField: "vendor"
+    }
+  },
+
+  driver_advances: {
+    driverId: {
+      target: "drivers",
+      displayField: "nama",
+      legacyField: "driver"
+    },
+    deliveryOrderId: {
+      target: "delivery_orders",
+      displayField: "nomor",
+      legacyField: "nomorDO"
+    }
+  }
+};
+
+/* =====================================================
+   WORKFLOW ERP
+===================================================== */
+
+export const erpWorkflows = {
+  transportir: {
+    source: "delivery_orders",
+    completionStatus: "Selesai",
+    invoiceTarget: "invoices",
+    invoiceReferenceField: "deliveryOrderId"
+  },
+
+  keagenan: {
+    source: "sales",
+    deliverySource: "delivery_orders",
+    completionStatus: "Selesai",
+    invoiceTarget: "invoices",
+    invoiceReferenceField: "saleId"
+  },
+
+  purchasing: {
+    source: "purchases",
+    receiptTarget: "goods_receipts",
+    stockMovementTarget: "stock_movements"
+  },
+
+  inventory: {
+    directDrop: true,
+    stockManagement: true,
+    movementLedger: true
+  },
+
+  payment: {
+    source: "payments",
+    invoiceTarget: "invoices",
+    updateBalance: true
+  }
+};
+
+/* =====================================================
+   STATUS TRANSAKSI
+===================================================== */
+
+export const erpStatuses = {
+  general: [
+    "Draft",
+    "Diproses",
+    "Selesai",
+    "Dibatalkan"
+  ],
+
+  delivery: [
+    "Draft",
+    "Menunggu Penugasan",
+    "Dalam Perjalanan",
+    "Terkirim",
+    "Selesai",
+    "Dibatalkan"
+  ],
+
+  invoice: [
+    "Belum Bayar",
+    "Sebagian",
+    "Lunas",
+    "Dibatalkan"
+  ],
+
+  inventory: [
+    "Draft",
+    "Posting",
+    "Dibatalkan"
+  ]
+};
+
+/* =====================================================
+   MODUL ERP TAMBAHAN
+   Hanya metadata, belum masuk menu CRUD lama.
+===================================================== */
+
+export const erpAdditionalModules = {
+  suppliers: {
+    label: "Supplier BBM",
+    group: "Komersial"
+  },
+
+  tariffs: {
+    label: "Master Tarif",
+    group: "Komersial"
+  },
+
+  warehouses: {
+    label: "Lokasi Persediaan",
+    group: "Persediaan"
+  },
+
+  stock_items: {
+    label: "Master Persediaan",
+    group: "Persediaan"
+  },
+
+  goods_receipts: {
+    label: "Penerimaan Barang",
+    group: "Persediaan"
+  },
+
+  stock_movements: {
+    label: "Mutasi Persediaan",
+    group: "Persediaan"
+  },
+
+  tax_configs: {
+    label: "Konfigurasi Pajak",
+    group: "Keuangan"
+  },
+
+  chart_of_accounts: {
+    label: "Daftar Akun",
+    group: "Akuntansi"
+  }
+};
+
+/* =====================================================
+   UTILITAS RELASI
+===================================================== */
+
+export function getErpRelations(moduleKey) {
+  return erpRelations[moduleKey] || {};
+}
+
+export function getErpRelationTargets(moduleKey) {
+  return Object.values(getErpRelations(moduleKey))
+    .map(item => item.target);
+}
+
+/* =====================================================
+   VALIDASI DATA ERP
+===================================================== */
+
+export function validateErpNumber(value, label) {
+  const numberValue = Number(value);
+
+  if (
+    value === "" ||
+    value === null ||
+    value === undefined ||
+    !Number.isFinite(numberValue)
+  ) {
+    return {
+      valid: false,
+      message: `${label} harus berupa angka yang valid.`
+    };
+  }
+
+  return {
+    valid: true,
+    value: numberValue
+  };
+}
+
+/* =====================================================
+   PEMERIKSAAN ROLE
+===================================================== */
+
+export function erpCanAccess(role, allowedRoles = []) {
+  return allowedRoles.includes(role);
+}
+
+/* =====================================================
+   KOMPATIBILITAS DATABASE
+===================================================== */
+
+export const ERP_MIGRATION = {
+  databaseRoot: "NRE_SYSTEM_DB_V2",
+
+  preserveLegacyModules: true,
+  preserveLegacyFields: true,
+
+  automaticMigration: false,
+  automaticDeletion: false,
+  resetDatabase: false
+};
