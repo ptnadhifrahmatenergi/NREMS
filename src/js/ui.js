@@ -75,7 +75,10 @@ if (addButton) {
     });
   });
 }
-async function deleteRow(key,id){
+
+} // Penutup fungsi crud(key)
+
+async function deleteRow(key,id) {
   if(!confirm("Hapus data ini? Pastikan tidak ada transaksi terkait."))return;
   await erase(`${key}/${id}`);await addAudit(session,"DELETE",modules[key].label,`Menghapus data ${id}`);toast("Data dihapus");navigate(active,navigate);
 }
@@ -226,7 +229,7 @@ async function formModal(key, id, data = {}) {
     // Konversi pilihan dropdown menjadi ID dan snapshot teks
     if (key === "delivery_orders") {
 
-      const resolveChoice = (field, target, labelField) => {
+      const resolveChoice = (field, target, labelField, legacyfield) => {
         const selected = raw[field];
 
         if (selected && selected !== "legacy") {
@@ -237,20 +240,20 @@ async function formModal(key, id, data = {}) {
           }
 
           raw[field] = selected;
-          raw[field.replace("Id", "")] = record[labelField] || "";
+          raw[raw[legacyfield]] = record[labelField] || "";
         } else {
           delete raw[field];
 
           if (selected === "legacy") {
-            raw[field.replace("Id", "")] = data[field.replace("Id", "")] || "";
+           raw[legacyfield] = data[field.replace("Id", "")] || "";
           } else {
-            raw[field.replace("Id", "")] = "";
+            raw[legacyfield] = "";
           }
         }
       };
 
       resolveChoice("customerId", "customers", "nama");
-      resolveChoice("productId", "products", "nama");
+      resolveChoice("productId", "products", "nama","produk");
       resolveChoice("driverId", "drivers", "nama");
 
       const armadaChoice = raw.armadaChoice;
