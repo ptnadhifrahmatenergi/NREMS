@@ -160,8 +160,6 @@ if (key === "customer_destinations") {
       </option>`;
   }
 
-  return html;
-};
 
     return html;
   };
