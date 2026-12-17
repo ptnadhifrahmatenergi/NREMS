@@ -46,8 +46,17 @@ console.log("CRUD DIPANGGIL:",key);
   $("#content").innerHTML=`<div class="panel"><div class="toolbar"><input id="searchRows" class="field" placeholder="Cari data..."><div><button id="exportRows" class="btn secondary">Ekspor CSV</button> ${canEdit?'<button id="addRow" class="btn primary">＋ Tambah Data</button>':''}</div></div>
   <div class="table-wrap"><table class="data-table"><thead><tr>${fields.map(x=>`<th>${esc(x.label)}</th>`).join("")}<th>Aksi</th></tr></thead><tbody id="rowsBody"></tbody></table></div></div>`;
   const draw=q=>{const filtered=rows.filter(r=>JSON.stringify(r).toLowerCase().includes((q||"").toLowerCase()));$("#rowsBody").innerHTML=filtered.map(r=>`<tr>${fields.map(f=>`<td>${esc(f.type==="date"?dateText(r[f.key]):r[f.key]??"-")}</td>`).join("")}<td class="actions">${canEdit?`<button class="link-btn" data-edit="${esc(r.id)}">Edit</button><button class="link-btn del" data-del="${esc(r.id)}">Hapus</button>`:'<span class="badge">Read-only</span>'}</td></tr>`).join("")||`<tr><td colspan="${fields.length+1}" class="empty">Belum ada data</td></tr>`;
-    $("#rowsBody [data-edit]").forEach(b=>b.onclick=()=>formModal(key,b.dataset.edit,rows.find(x=>x.id===b.dataset.edit)));
-    $("#rowsBody [data-del]").forEach(b=>b.onclick=()=>deleteRow(key,b.dataset.del));
+   document.querySelectorAll("#rowsBody [data-edit]").forEach(b => {
+  b.onclick = () => formModal(
+    key,
+    b.dataset.edit,
+    rows.find(x => x.id === b.dataset.edit)
+  );
+});
+
+document.querySelectorAll("#rowsBody [data-del]").forEach(b => {
+  b.onclick = () => deleteRow(key, b.dataset.del);
+});
   };
   $("#searchRows").oninput=e=>draw(e.target.value);draw();
   $("#exportRows").onclick=()=>csvDownload(`${key}.csv`,rows.map(({id,...x})=>x));
