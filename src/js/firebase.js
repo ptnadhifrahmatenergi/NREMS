@@ -13,7 +13,6 @@ const firebaseConfig = {
   messagingSenderId: "152156055327",
   appId: "1:152156055327:web:d9d97e997aebeb68e7b22a",
   measurementId: "G-3RMLM74VKC"
-  appId: "1:152156055327:web:d9d97e997aebeb68e7b22a"
 };
 export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
