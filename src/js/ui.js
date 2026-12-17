@@ -92,7 +92,8 @@ async function formModal(key, id, data = {}) {
     products: {},
     internal_fleet: {},
     vendors: {},
-    drivers: {}
+    drivers: {},
+    customer_destinations:{}
   };
 
  if (key === "delivery_orders") {
@@ -145,15 +146,22 @@ if (key === "customer_destinations") {
 }
     if (key === "delivery_orders") {
 
-      if (f.key === "customer") {
-        return `
-          <label>${esc(f.label)}
-            <select name="customerId" required>
-              ${optionList(master.customers, "nama", data.customerId, data.customer)}
-            </select>
-          </label>`;
-      }
-
+     if (f.key === "customer") {
+  return `
+    <label>${esc(f.label)}
+      <select name="customerId" id="doCustomer" required>
+        ${optionList(master.customers, "nama", data.customerId, data.customer)}
+      </select>
+    </label>`;
+}
+if (f.key === "tujuan") {
+  return `
+    <label>${esc(f.label)}
+      <select name="destinationId" id="doDestination" required>
+        <option value="">-- Pilih Tujuan --</option>
+      </select>
+    </label>`;
+}
       if (f.key === "produk") {
         return `
           <label>${esc(f.label)}
@@ -209,7 +217,13 @@ if (key === "customer_destinations") {
           </label>`;
       }
     }
-
+if (f.key === "tarifAngkut") {
+  return `
+    <label>Tarif Angkut / Liter
+      <input name="tarifAngkut" id="doTarif" type="number"
+        value="${esc(data.tarifAngkut ?? "")}" readonly>
+    </label>`;
+}
     return `
       <label>${esc(f.label)}
         <input name="${f.key}"
