@@ -12,7 +12,15 @@ export function renderNavigation(onNavigate){
   for(const [key,m] of Object.entries(modules)){
     if(!m.roles.includes(session.profile.role))continue;
     if(m.group!==group){group=m.group;const h=document.createElement("div");h.className="nav-group";h.textContent=group;nav.append(h)}
-    const b=document.createElement("button");b.className="nav-item"+(active===key?" active":"");b.textContent=m.label;b.onclick=()=>onNavigate(key);nav.append(b);
+    const b=document.createElement("button");b.className="nav-item"+(active===key?" active":"");b.textContent=m.label;b.onclick = () => {
+  if (typeof onNavigate !== "function") {
+    console.error("onNavigate bukan fungsi:", onNavigate);
+    toast("Navigasi gagal. Silakan muat ulang aplikasi.");
+    return;
+  }
+
+  onNavigate(key);
+};nav.append(b);
   }
 }
 export async function navigate(key,onNavigate){
