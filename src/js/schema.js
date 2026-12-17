@@ -5,7 +5,7 @@ export const modules = {
   internal_fleet:{label:"Armada Internal",group:"Operasional",roles:["admin","operasional","owner"],fields:[f("unit","Nomor Polisi","text",true),f("jenis","Jenis Armada", "text",true),f("kapasitas","Kapasitas (Liter)","number"),f("kim","Masa Berlaku KIM","date"),f("keur","Masa Berlaku KEUR","date"),f("stnk","Masa Berlaku STNK","date"),f("tera","Masa Berlaku Tera","date"),f("status","Status")]},
   vendors:{label:"Vendor Angkut",group:"Operasional",roles:["admin","operasional","owner"],fields:[f("nama","Nama Vendor","text",true),f("kontak","Kontak"),f("unit","Jumlah Armada","number"),f("status","Status")]},
   drivers:{label:"Driver",group:"Operasional",roles:["admin","operasional","owner"],fields:[f("nama","Nama Driver","text",true),f("sim","Masa Berlaku SIM","date"),f("hsse","Masa Berlaku HSSE","date"),f("idcard","Masa Berlaku ID Card","date"),f("telepon","No. HP")]},
-  customers:{label:"Customer & Tujuan",group:"Komersial",roles:["admin","finance","owner"],fields:[f("nama","Nama Customer","text",true),f("tujuan","Tujuan"),f("alamat","Alamat Tujuan"),f("tarif","Tarif Angkut / Liter","number"),f("status","Status")]},
+  customers:{label:"Customer ",group:"Komersial",roles:["admin","finance","owner"],fields:[f("nama","Nama Customer","text",true),f("nomorCustomer","Nomor Customer","number",false),f("alamat","Alamat Customer"),f("status","Status")]},
   customer_destinations: {
   label: "Tujuan Customer",
   group: "Master Data",
