@@ -87,17 +87,11 @@ export const erpRelations = {
       displayField: "nama",
       legacyField: "customer"
     },
-    customer_destinations: {
-  customerId: {
-    target: "customers",
-    displayField: "nama"
-  }
-},
     destinationId: {
-  target: "customer_destinations",
-  displayField: "namaTujuan",
-  legacyField: "tujuan"
-},
+      target: "customer_destinations",
+      displayField: "namaTujuan",
+      legacyField: "tujuan"
+    },
     productId: {
       target: "products",
       displayField: "nama",
@@ -117,6 +111,27 @@ export const erpRelations = {
       target: "drivers",
       displayField: "nama",
       legacyField: "driver"
+    }
+  },
+
+  customer_destinations: {
+    customerId: {
+      target: "customers",
+      displayField: "nama"
+    }
+  },
+
+  vendor_fleet: {
+    vendorId: {
+      target: "vendors",
+      displayField: "nama"
+    }
+  },
+
+  vendor_fleet_compartments: {
+    fleetId: {
+      target: "vendor_fleet",
+      displayField: "unit"
     }
   },
 
@@ -182,11 +197,6 @@ export const erpRelations = {
     }
   }
 };
-
-/* =====================================================
-   WORKFLOW ERP
-===================================================== */
-
 export const erpWorkflows = {
   transportir: {
     source: "delivery_orders",
