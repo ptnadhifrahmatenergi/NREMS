@@ -169,7 +169,29 @@ if (key === "customer_destinations") {
   };
 
   const html = fields.map(f => {
-    if (f.key === "status" || f.key === "aktif") {
+  if (key === "delivery_orders" && f.key === "status") {
+  const currentStatus = data[f.key] || "Draft";
+
+  return `
+    <label>${esc(f.label)}
+      <select name="status">
+        <option value="Draft"
+          ${currentStatus === "Draft" ? "selected" : ""}>
+          Draft
+        </option>
+        <option value="Dalam Perjalanan"
+          ${currentStatus === "Dalam Perjalanan" ? "selected" : ""}>
+          Dalam Perjalanan
+        </option>
+        <option value="Selesai"
+          ${currentStatus === "Selesai" ? "selected" : ""}>
+          Selesai
+        </option>
+      </select>
+    </label>`;
+}
+
+if (f.key === "status" || f.key === "aktif") {
   return `
     <label>${esc(f.label)}
       <select name="${f.key}">
