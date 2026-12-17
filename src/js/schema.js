@@ -14,6 +14,7 @@ export const modules = {
     f("customerId", "Customer", "text", true),
     f("namaTujuan", "Nama Tujuan", "text", true),
     f("alamat", "Alamat Tujuan"),
+     f("tarif", "Tarif Angkut/Liter", "number", true),
     f("status", "Status")
   ]
 },
