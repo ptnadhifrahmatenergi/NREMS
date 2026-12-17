@@ -66,17 +66,14 @@ document.querySelectorAll("#rowsBody [data-del]").forEach(b => {
   $("#searchRows").oninput=e=>draw(e.target.value);draw();
   $("#exportRows").onclick=()=>csvDownload(`${key}.csv`,rows.map(({id,...x})=>x));
 const addButton = $("#addRow");
-console.log("ROMBOL ADD ROW:",addButton);
+
 if (addButton) {
   addButton.addEventListener("click", function () {
-    alert("TOMBOL TAMBAH DATA BERFUNGSI");
-
-  formModal(key, null, {}).catch(err => {
-  console.error(err);
-  toast("Gagal membuka formulir: " + err.message);
-});
-}
-
+    formModal(key, null, {}).catch(err => {
+      console.error(err);
+      toast("Gagal membuka formulir: " + err.message);
+    });
+  });
 }
 async function deleteRow(key,id){
   if(!confirm("Hapus data ini? Pastikan tidak ada transaksi terkait."))return;
