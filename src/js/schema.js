@@ -19,20 +19,44 @@ export const modules = {
   ]
 },
   products:{label:"Produk BBM",group:"Komersial",roles:["admin","finance","owner"],fields:[f("kode","Kode Produk","text",true),f("nama","Nama Produk","text",true),f("satuan","Satuan"),f("status","Status")]},
-  delivery_orders:{label:"Delivery Order",group:"Transaksi",roles:["admin","operasional","finance","owner"],fields:[f("nomor","Nomor DO / SJ","text",true),f("tanggal","Tanggal","date",true),f("customer","Customer","text",true),f("tujuan","Tujuan"),f("produk","Produk BBM"),f("qty","Quantity (Liter)","number",true),f("armada","Armada / Vendor"),f("driver","Driver"),f("status","Status")]},
+  delivery_orders:{label:"Delivery Order",group:"Transaksi",roles:[],fields:[f("nomor","Nomor DO / SJ","text",true),f("tanggal","Tanggal","date",true),f("customer","Customer","text",true),f("tujuan","Tujuan"),f("produk","Produk BBM"),f("qty","Quantity (Liter)","number",true),f("armada","Armada / Vendor"),f("driver","Driver"),f("status","Status")]},
   surat_jalan: {
-    label: "Surat Jalan",
-    group: "Transaksi",
-    roles: ["admin", "operasional", "owner"],
-    fields: [
-      f("nomor", "Nomor Surat Jalan", "text", true),
-      f("tanggal", "Tanggal Surat Jalan", "date", true),
-      f("jenisLayanan", "Jenis Layanan", "text", true),
-      f("armada", "Armada"),
-      f("driver", "Driver"),
-      f("status", "Status")
-    ]
-  },
+  label: "Surat Jalan",
+  group: "Transaksi",
+  roles: ["admin", "operasional", "finance", "owner"],
+  fields: [
+    f("nomor", "Nomor Surat Jalan", "text", true),
+    f("tanggal", "Tanggal Surat Jalan", "date", true),
+    f("jenisLayanan", "Jenis Layanan", "text", true),
+    f("jenisArmada", "Jenis Armada", "text", true),
+    f("internalFleetId", "Armada Internal"),
+    f("vendorId", "Vendor"),
+    f("vendorFleetId", "Armada Vendor"),
+    f("driverId", "Pengemudi"),
+    f("status", "Status")
+  ]
+},
+  penebusan_bbm: {
+  label: "Penebusan BBM",
+  group: "Transaksi",
+  roles: ["admin", "operasional", "finance", "owner"],
+  fields: [
+    f("nomor", "Nomor Penebusan", "text", true),
+    f("tanggal", "Tanggal Penebusan", "date", true),
+    f("supplier", "Supplier / Pertamina", "text", true),
+    f("produk", "Produk BBM", "text", true),
+    f("qty", "Jumlah Penebusan (Liter)", "number", true),
+    f("harga", "Harga per Liter", "number", true),
+    f("nomorSO", "Nomor SO"),
+    f("ppnRate", "PPN (%)", "number"),
+    f("pbbkbRate", "PBBKB (%)", "number"),
+    f("subtotal", "Subtotal", "number"),
+    f("ppn", "PPN", "number"),
+    f("pbbkb", "PBBKB", "number"),
+    f("total", "Total", "number"),
+    f("status", "Status")
+  ]
+},
   purchases:{label:"Pembelian BBM",group:"Transaksi",roles:["admin","finance","owner"],fields:[f("nomor","Nomor Pembelian","text",true),f("tanggal","Tanggal","date",true),f("supplier","Supplier","text",true),f("produk","Produk"),f("qty","Quantity (Liter)","number",true),f("harga","Harga / Liter","number",true),f("subtotal","Subtotal","number"),f("ppnRate","Tarif PPN (%)","number"),f("pbbkbRate","Tarif PBBKB (%)","number"),f("ppn","PPN","number"),f("pbbkb","PBBKB","number"),f("total","Total","number"),f("status","Status")]},
   sales:{label:"Penjualan BBM",group:"Transaksi",roles:["admin","finance","owner"],fields:[f("nomor","Nomor Penjualan","text",true),f("tanggal","Tanggal","date",true),f("customer","Customer","text",true),f("produk","Produk"),f("qty","Quantity (Liter)","number",true),f("harga","Harga / Liter","number",true),f("subtotal","Subtotal","number"),f("ppnRate","Tarif PPN (%)","number"),f("pbbkbRate","Tarif PBBKB (%)","number"),f("ppn","PPN","number"),f("pbbkb","PBBKB","number"),f("total","Total","number"),f("status","Status")]},
   invoices:{label:"Invoice",group:"Keuangan",roles:["admin","finance","owner"],fields:[f("nomor","Nomor Invoice","text",true),f("tanggal","Tanggal","date",true),f("customer","Customer","text",true),f("referensi","Referensi DO / Penjualan"),f("subtotal","Subtotal","number"),f("ppn","PPN","number"),f("pajakLain","Pajak Tambahan (+/-)","number"),f("total","Total","number"),f("jatuhTempo","Jatuh Tempo","date"),f("status","Status Bayar")]},
@@ -372,7 +396,11 @@ export const erpAdditionalModules = {
   vendor_fleet_compartments: {
     label: "Kompartemen Armada Vendor",
     group: "Operasional"
-  }
+  },
+  surat_jalan_details: {
+  label: "Detail Kompartemen Surat Jalan",
+  group: "Transaksi"
+}
 };
 /* =====================================================
    UTILITAS RELASI
