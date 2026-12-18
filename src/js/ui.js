@@ -170,7 +170,6 @@ console.log("CRUD DIPANGGIL:",key);
   document.querySelectorAll("[data-compartments]").forEach(b => {
     b.onclick = () => {
       manageCompartments(
-        "internal_fleet",
         b.dataset.compartments
       );
     };
