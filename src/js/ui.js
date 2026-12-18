@@ -45,6 +45,45 @@ function refreshNavigation() {
   const go = key => navigate(key, go);
   return go;
 }
+
+// Menghitung total kapasitas seluruh kompartemen
+async function getFleetCapacity(node, fleetId) {
+  const records = await read(node);
+
+  return Object.values(records || {})
+    .filter(item => item.fleetId === fleetId)
+    .reduce((total, item) => {
+      return total + Number(item.kapasitas || 0);
+    }, 0);
+}
+
+// Mengambil kompartemen berdasarkan armada
+async function getFleetCompartments(node, fleetId) {
+  const records = await read(node);
+
+  return Object.entries(records || {})
+    .filter(([id, item]) => item.fleetId === fleetId)
+    .map(([id, item]) => ({ id, ...item }));
+}
+function fleetActionButtons(key, id) {
+  if (key === "internal_fleet") {
+    return `
+      <button class="link-btn"
+        data-compartments="${esc(id)}">
+        Kelola Kompartemen
+      </button>`;
+  }
+
+  if (key === "vendors") {
+    return `
+      <button class="link-btn"
+        data-vendor-fleet="${esc(id)}">
+        Tambah Armada
+      </button>`;
+  }
+
+  return "";
+}
 export async function navigate(key,onNavigate){
   if(!modules[key]?.roles.includes(session.profile.role)){toast("Akses tidak diizinkan");return}
   active=key;renderNavigation(onNavigate);
@@ -74,25 +113,75 @@ console.log("CRUD DIPANGGIL:",key);
   const canEdit=session.profile.role!=="owner";
   const fields=m.fields||[];
   $("#content").innerHTML=`<div class="panel"><div class="toolbar"><input id="searchRows" class="field" placeholder="Cari data..."><div><button id="exportRows" class="btn secondary">Ekspor CSV</button> ${canEdit?'<button id="addRow" class="btn primary">＋ Tambah Data</button>':''}</div></div>
-  <div class="table-wrap"><table class="data-table"><thead><tr>${fields.map(x=>`<th>${esc(x.label)}</th>`).join("")}<th>Aksi</th></tr></thead><tbody id="rowsBody"></tbody></table></div></div>`;
-  const draw=q=>{const filtered=rows.filter(r=>JSON.stringify(r).toLowerCase().includes((q||"").toLowerCase()));$("#rowsBody").innerHTML=filtered.map(r=>`<tr>${fields.map(f=>`<td>${esc(f.type==="date"?dateText(r[f.key]):r[f.key]??"-")}</td>`).join("")}<td class="actions">${canEdit?`<button class="link-btn" data-edit="${esc(r.id)}">Edit</button><button class="link-btn del" data-del="${esc(r.id)}">Hapus</button>`:'<span class="badge">Read-only</span>'}</td></tr>`).join("")||`<tr><td colspan="${fields.length+1}" class="empty">Belum ada data</td></tr>`;
-  document.querySelectorAll("#rowsBody [data-edit]").forEach(b => {
-  b.onclick = () => {
-    formModal(
-      key,
-      b.dataset.edit,
-      rows.find(x => x.id === b.dataset.edit)
-    ).catch(err => {
-      console.error(err);
-      toast("Gagal membuka formulir: " + err.message);
-    });
-  };
-});
+  <div class="table-wrap"><table class="data-table"><thead><tr>${fields.map(x=>`<th>${esc(x.label)}</th>`).join("")}<th>Pengelolaan</th><th>Aksi</th></tr></thead><tbody id="rowsBody"></tbody></table></div></div>`;
+  const draw = q => {
+  const filtered = rows.filter(r =>
+    JSON.stringify(r).toLowerCase().includes(
+      (q || "").toLowerCase()
+    )
+  );
 
-document.querySelectorAll("#rowsBody [data-del]").forEach(b => {
-  b.onclick = () => deleteRow(key, b.dataset.del);
-});
-  };
+  $("#rowsBody").innerHTML = filtered.map(r => `
+    <tr>
+      ${fields.map(f => `
+        <td>${esc(
+          f.type === "date"
+            ? dateText(r[f.key])
+            : r[f.key] ?? "-"
+        )}</td>
+      `).join("")}
+
+      <td class="actions">
+        ${canEdit ? fleetActionButtons(key, r.id) : "-"}
+      </td>
+
+      <td class="actions">
+        ${canEdit
+          ? `<button class="link-btn" data-edit="${esc(r.id)}">Edit</button>
+             <button class="link-btn del" data-del="${esc(r.id)}">Hapus</button>`
+          : '<span class="badge">Read-only</span>'}
+      </td>
+    </tr>
+  `).join("") || `
+    <tr>
+      <td colspan="${fields.length + 2}" class="empty">
+        Belum ada data
+      </td>
+    </tr>
+  `;
+
+  document.querySelectorAll("#rowsBody [data-edit]").forEach(b => {
+    b.onclick = () => {
+      formModal(
+        key,
+        b.dataset.edit,
+        rows.find(x => x.id === b.dataset.edit)
+      ).catch(err => {
+        console.error(err);
+        toast("Gagal membuka formulir: " + err.message);
+      });
+    };
+  });
+
+  document.querySelectorAll("#rowsBody [data-del]").forEach(b => {
+    b.onclick = () => deleteRow(key, b.dataset.del);
+  });
+
+  document.querySelectorAll("[data-compartments]").forEach(b => {
+    b.onclick = () => {
+      manageCompartments(
+        "internal_fleet",
+        b.dataset.compartments
+      );
+    };
+  });
+
+  document.querySelectorAll("[data-vendor-fleet]").forEach(b => {
+    b.onclick = () => {
+      manageVendorFleet(b.dataset.vendorFleet);
+    };
+  });
+};
   $("#searchRows").oninput=e=>draw(e.target.value);draw();
   $("#exportRows").onclick=()=>csvDownload(`${key}.csv`,rows.map(({id,...x})=>x));
 const addButton = $("#addRow");
@@ -107,7 +196,229 @@ if (addButton) {
 }
 
 } // Penutup fungsi crud(key)
+async function manageCompartments(fleetId) {
+  const fleetData = await read("internal_fleet");
+  const fleet = fleetData[fleetId];
 
+  if (!fleet) {
+    toast("Armada tidak ditemukan.");
+    return;
+  }
+
+  const node = "internal_fleet_compartments";
+
+  async function updateTotalCapacity() {
+    const total = await getFleetCapacity(node, fleetId);
+
+    await patch(`internal_fleet/${fleetId}`, {
+      kapasitas: total
+    });
+
+    return total;
+  }
+
+  async function renderManager() {
+    const compartments = await getFleetCompartments(node, fleetId);
+    const total = await updateTotalCapacity();
+
+    $("#modalRoot").innerHTML = `
+      <div class="modal-backdrop">
+        <div class="modal">
+          <h2>Kompartemen Armada</h2>
+
+          <p><b>Nomor Polisi:</b> ${esc(fleet.unit || "-")}</p>
+          <p><b>Total Kapasitas:</b> ${number(total)} Liter</p>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Kompartemen</th>
+                  <th>Kapasitas (Liter)</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${compartments.map(item => `
+                  <tr>
+                    <td>${esc(item.nomorKompartemen || "-")}</td>
+                    <td>${number(item.kapasitas || 0)}</td>
+                    <td>
+                      <button class="link-btn"
+                        data-edit-compartment="${esc(item.id)}">
+                        Edit
+                      </button>
+                      <button class="link-btn del"
+                        data-delete-compartment="${esc(item.id)}">
+                        Hapus
+                      </button>
+                    </td>
+                  </tr>
+                `).join("") || `
+                  <tr>
+                    <td colspan="3" class="empty">
+                      Belum ada kompartemen.
+                    </td>
+                  </tr>
+                `}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="modal-actions">
+            <button class="btn secondary" id="closeCompartments">
+              Tutup
+            </button>
+            <button class="btn primary" id="addCompartment">
+              + Tambah Kompartemen
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    $("#closeCompartments").onclick = () => {
+      $("#modalRoot").innerHTML = "";
+    };
+
+    $("#addCompartment").onclick = () => {
+      showEditor(null, {});
+    };
+
+    document.querySelectorAll("[data-edit-compartment]").forEach(btn => {
+      btn.onclick = () => {
+        const item = compartments.find(
+          x => x.id === btn.dataset.editCompartment
+        );
+
+        if (item) showEditor(item.id, item);
+      };
+    });
+
+    document.querySelectorAll("[data-delete-compartment]").forEach(btn => {
+      btn.onclick = async () => {
+        const id = btn.dataset.deleteCompartment;
+
+        if (!confirm("Hapus kompartemen ini?")) return;
+
+        try {
+          await erase(`${node}/${id}`);
+          await updateTotalCapacity();
+
+          await addAudit(
+            session,
+            "DELETE",
+            "Kompartemen Armada",
+            `Menghapus kompartemen armada ${fleet.unit || fleetId}`
+          );
+
+          toast("Kompartemen berhasil dihapus");
+          await renderManager();
+        } catch (err) {
+          console.error(err);
+          toast("Gagal menghapus: " + err.message);
+        }
+      };
+    });
+  }
+
+  function showEditor(id, data) {
+    $("#modalRoot").innerHTML = `
+      <div class="modal-backdrop">
+        <form id="compartmentForm" class="modal">
+          <h2>${id ? "Edit" : "Tambah"} Kompartemen</h2>
+
+          <label>
+            Nomor Kompartemen
+            <input name="nomorKompartemen"
+              required
+              value="${esc(data.nomorKompartemen || "")}">
+          </label>
+
+          <label>
+            Kapasitas (Liter)
+            <input name="kapasitas"
+              type="number"
+              min="1"
+              required
+              value="${esc(data.kapasitas ?? "")}">
+          </label>
+
+          <div class="modal-actions">
+            <button type="button" class="btn secondary" id="cancelCompartment">
+              Batal
+            </button>
+            <button type="submit" class="btn primary">
+              Simpan
+            </button>
+          </div>
+        </form>
+      </div>
+    `;
+
+    $("#cancelCompartment").onclick = renderManager;
+
+    $("#compartmentForm").onsubmit = async e => {
+      e.preventDefault();
+
+      try {
+        const raw = Object.fromEntries(new FormData(e.target));
+
+        const nomor = String(raw.nomorKompartemen).trim();
+        const kapasitas = Number(raw.kapasitas);
+
+        if (!nomor || !Number.isFinite(kapasitas) || kapasitas <= 0) {
+          throw new Error("Nomor dan kapasitas kompartemen harus valid.");
+        }
+
+        const duplicate = (await getFleetCompartments(node, fleetId))
+          .some(item =>
+            item.id !== id &&
+            String(item.nomorKompartemen).toLowerCase() === nomor.toLowerCase()
+          );
+
+        if (duplicate) {
+          throw new Error("Nomor kompartemen sudah digunakan.");
+        }
+
+        const record = {
+          fleetId,
+          nomorKompartemen: nomor,
+          kapasitas,
+          updatedAt: Date.now()
+        };
+
+        if (id) {
+          await patch(`${node}/${id}`, record);
+        } else {
+          await create(node, {
+            ...record,
+            createdAt: Date.now(),
+            createdBy: session.uid
+          });
+        }
+
+        await updateTotalCapacity();
+
+        await addAudit(
+          session,
+          id ? "UPDATE" : "CREATE",
+          "Kompartemen Armada",
+          `${id ? "Mengubah" : "Menambah"} kompartemen ${nomor} pada ${fleet.unit || fleetId}`
+        );
+
+        toast("Kompartemen berhasil disimpan");
+        await renderManager();
+
+      } catch (err) {
+        console.error(err);
+        toast("Gagal menyimpan: " + err.message);
+      }
+    };
+  }
+
+  await renderManager();
+}
 async function deleteRow(key,id) {
   if(!confirm("Hapus data ini? Pastikan tidak ada transaksi terkait."))return;
   await erase(`${key}/${id}`);await addAudit(session,"DELETE",modules[key].label,`Menghapus data ${id}`);toast("Data dihapus");navigate(active,refreshNavigation());
