@@ -492,7 +492,7 @@ async function manageVendorFleet(vendorId) {
                       </td>
                     </tr>
                   `;
-                })).join("") || `
+                }))).join("") || `
                   <tr>
                     <td colspan="6" class="empty">
                       Vendor belum memiliki armada.
@@ -758,7 +758,12 @@ async function manageVendorCompartments(fleetId) {
       </div>
     `;
 
-    $("#closeVComp").onclick = renderManager;
+    $("#closeVComp").onclick = () => {
+  manageVendorFleet(fleet.vendorId).catch(err => {
+    console.error(err);
+    toast("Gagal kembali ke daftar armada.");
+  });
+};
 
     $("#addVComp").onclick = () => showEditor(null, {});
 
@@ -824,7 +829,9 @@ async function manageVendorCompartments(fleetId) {
       </div>
     `;
 
-    $("#cancelVComp").onclick = renderManager;
+    $("#cancelVComp").onclick = () => {
+      renderManager();
+    };
 
     $("#vendorCompForm").onsubmit = async e => {
       e.preventDefault();
