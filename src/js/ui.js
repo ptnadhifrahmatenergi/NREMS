@@ -99,7 +99,7 @@ const addButton = $("#addRow");
 
 if (addButton) {
   addButton.addEventListener("click", function () {
-    (key, null, {}).catch(err => {
+    formModal(key, null, {}).catch(err => {
       console.error(err);
       toast("Gagal membuka formulir: " + err.message);
     });
@@ -529,7 +529,7 @@ if (!isMasterActive(record)) {
 
       $("#modalRoot").innerHTML = "";
       toast("Pembayaran dicatat dan saldo invoice diperbarui");
-      await navigate(key, refreshnavigation());
+      await navigate(key, refreshNavigation());
       return;
     }
 
