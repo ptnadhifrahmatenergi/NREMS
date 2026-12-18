@@ -175,11 +175,14 @@ console.log("CRUD DIPANGGIL:",key);
     };
   });
 
-  document.querySelectorAll("[data-vendor-fleet]").forEach(b => {
-    b.onclick = () => {
-      manageVendorFleet(b.dataset.vendorFleet);
-    };
-  });
+document.querySelectorAll("[data-vendor-fleet]").forEach(b => {
+  b.onclick = () => {
+    manageVendorFleet(b.dataset.vendorFleet).catch(err => {
+      console.error(err);
+      toast("Gagal membuka armada vendor: " + err.message);
+    });
+  };
+});
 };
   $("#searchRows").oninput=e=>draw(e.target.value);draw();
   $("#exportRows").onclick=()=>csvDownload(`${key}.csv`,rows.map(({id,...x})=>x));
@@ -408,6 +411,468 @@ async function manageCompartments(fleetId) {
           id ? "UPDATE" : "CREATE",
           "Kompartemen Armada",
           `${id ? "Mengubah" : "Menambah"} kompartemen ${nomor} pada ${fleet.unit || fleetId}`
+        );
+
+        toast("Kompartemen berhasil disimpan");
+        await renderManager();
+
+      } catch (err) {
+        console.error(err);
+        toast("Gagal menyimpan: " + err.message);
+      }
+    };
+  }
+
+  await renderManager();
+}
+async function manageVendorFleet(vendorId) {
+  const vendors = await read("vendors");
+  const vendor = vendors[vendorId];
+
+  if (!vendor) {
+    toast("Vendor tidak ditemukan.");
+    return;
+  }
+
+  const node = "vendor_fleet";
+
+  async function renderManager() {
+    const records = await read(node);
+
+    const fleets = Object.entries(records || {})
+      .filter(([id, item]) => item.vendorId === vendorId)
+      .map(([id, item]) => ({ id, ...item }));
+
+    $("#modalRoot").innerHTML = `
+      <div class="modal-backdrop">
+        <div class="modal">
+          <h2>Armada Vendor</h2>
+          <p><b>Nama Vendor:</b> ${esc(vendor.nama || "-")}</p>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Nomor Polisi</th>
+                  <th>Jenis Kendaraan</th>
+                  <th>Total Kapasitas (Liter)</th>
+                  <th>Status</th>
+                  <th>Pengelolaan</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${await Promise.all(fleets.map(async item => {
+                  const capacity = await getFleetCapacity(
+                    "vendor_fleet_compartments",
+                    item.id
+                  );
+
+                  return `
+                    <tr>
+                      <td>${esc(item.unit || "-")}</td>
+                      <td>${esc(item.jenis || "-")}</td>
+                      <td>${number(capacity)}</td>
+                      <td>${esc(item.status || "Aktif")}</td>
+                      <td>
+                        <button class="link-btn"
+                          data-vendor-compartments="${esc(item.id)}">
+                          Kelola Kompartemen
+                        </button>
+                      </td>
+                      <td>
+                        <button class="link-btn"
+                          data-edit-vendor-fleet="${esc(item.id)}">
+                          Edit
+                        </button>
+                        <button class="link-btn del"
+                          data-delete-vendor-fleet="${esc(item.id)}">
+                          Hapus
+                        </button>
+                      </td>
+                    </tr>
+                  `;
+                })).join("") || `
+                  <tr>
+                    <td colspan="6" class="empty">
+                      Vendor belum memiliki armada.
+                    </td>
+                  </tr>
+                `}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="modal-actions">
+            <button type="button" class="btn secondary"
+              id="closeVendorFleet">Tutup</button>
+
+            <button type="button" class="btn primary"
+              id="addVendorFleet">+ Tambah Armada</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    $("#closeVendorFleet").onclick = () => {
+      $("#modalRoot").innerHTML = "";
+    };
+
+    $("#addVendorFleet").onclick = () => {
+      showFleetEditor(null, {});
+    };
+
+    document.querySelectorAll("[data-edit-vendor-fleet]").forEach(btn => {
+      btn.onclick = () => {
+        const item = fleets.find(
+          x => x.id === btn.dataset.editVendorFleet
+        );
+
+        if (item) showFleetEditor(item.id, item);
+      };
+    });
+
+    document.querySelectorAll("[data-delete-vendor-fleet]").forEach(btn => {
+      btn.onclick = async () => {
+        const id = btn.dataset.deleteVendorFleet;
+
+        try {
+          const compartments = await getFleetCompartments(
+            "vendor_fleet_compartments",
+            id
+          );
+
+          if (compartments.length) {
+            toast("Hapus kompartemen kendaraan terlebih dahulu.");
+            return;
+          }
+
+          if (!confirm("Hapus armada vendor ini?")) return;
+
+          await erase(`${node}/${id}`);
+
+          await addAudit(
+            session,
+            "DELETE",
+            "Armada Vendor",
+            `Menghapus armada milik ${vendor.nama}`
+          );
+
+          toast("Armada vendor berhasil dihapus");
+          await renderManager();
+
+        } catch (err) {
+          console.error(err);
+          toast("Gagal menghapus armada: " + err.message);
+        }
+      };
+    });
+
+    document.querySelectorAll("[data-vendor-compartments]").forEach(btn => {
+      btn.onclick = () => {
+        manageVendorCompartments(btn.dataset.vendorCompartments)
+          .catch(err => {
+            console.error(err);
+            toast("Gagal membuka kompartemen: " + err.message);
+          });
+      };
+    });
+  }
+
+  function showFleetEditor(id, data) {
+    $("#modalRoot").innerHTML = `
+      <div class="modal-backdrop">
+        <form id="vendorFleetForm" class="modal">
+          <h2>${id ? "Edit" : "Tambah"} Armada Vendor</h2>
+
+          <label>Nomor Polisi
+            <input name="unit" required
+              value="${esc(data.unit || "")}">
+          </label>
+
+          <label>Jenis Kendaraan
+            <input name="jenis" required
+              value="${esc(data.jenis || "")}">
+          </label>
+
+          <label>Status
+            <select name="status">
+              <option value="Aktif"
+                ${String(data.status || "Aktif").toLowerCase() === "aktif" ? "selected" : ""}>
+                Aktif
+              </option>
+              <option value="Nonaktif"
+                ${String(data.status || "").toLowerCase() === "nonaktif" ? "selected" : ""}>
+                Nonaktif
+              </option>
+            </select>
+          </label>
+
+          <div class="modal-actions">
+            <button type="button" class="btn secondary"
+              id="cancelVendorFleet">Batal</button>
+
+            <button type="submit" class="btn primary">Simpan</button>
+          </div>
+        </form>
+      </div>
+    `;
+
+    $("#cancelVendorFleet").onclick = renderManager;
+
+    $("#vendorFleetForm").onsubmit = async e => {
+      e.preventDefault();
+
+      try {
+        const raw = Object.fromEntries(new FormData(e.target));
+
+        const unit = String(raw.unit || "").trim();
+        const jenis = String(raw.jenis || "").trim();
+
+        if (!unit || !jenis) {
+          throw new Error("Nomor polisi dan jenis kendaraan wajib diisi.");
+        }
+
+        const allFleets = await read(node);
+
+        const duplicate = Object.entries(allFleets || {}).some(
+          ([rid, item]) =>
+            rid !== id &&
+            String(item.unit || "").toLowerCase() === unit.toLowerCase()
+        );
+
+        if (duplicate) {
+          throw new Error("Nomor polisi sudah terdaftar.");
+        }
+
+        const record = {
+          vendorId,
+          unit,
+          jenis,
+          status: raw.status,
+          updatedAt: Date.now()
+        };
+
+        if (id) {
+          await patch(`${node}/${id}`, record);
+        } else {
+          await create(node, {
+            ...record,
+            createdAt: Date.now(),
+            createdBy: session.uid
+          });
+        }
+
+        await addAudit(
+          session,
+          id ? "UPDATE" : "CREATE",
+          "Armada Vendor",
+          `${id ? "Mengubah" : "Menambah"} armada ${unit} milik ${vendor.nama}`
+        );
+
+        toast("Data armada berhasil disimpan");
+        await renderManager();
+
+      } catch (err) {
+        console.error(err);
+        toast("Gagal menyimpan: " + err.message);
+      }
+    };
+  }
+
+  await renderManager();
+}
+
+async function manageVendorCompartments(fleetId) {
+  const fleetData = await read("vendor_fleet");
+  const fleet = fleetData[fleetId];
+
+  if (!fleet) {
+    toast("Armada vendor tidak ditemukan.");
+    return;
+  }
+
+  const node = "vendor_fleet_compartments";
+
+  async function updateTotalCapacity() {
+    const total = await getFleetCapacity(node, fleetId);
+
+    await patch(`vendor_fleet/${fleetId}`, {
+      kapasitas: total
+    });
+
+    return total;
+  }
+
+  async function renderManager() {
+    const compartments = await getFleetCompartments(node, fleetId);
+    const total = await updateTotalCapacity();
+
+    $("#modalRoot").innerHTML = `
+      <div class="modal-backdrop">
+        <div class="modal">
+          <h2>Kompartemen Armada Vendor</h2>
+
+          <p><b>Nomor Polisi:</b> ${esc(fleet.unit || "-")}</p>
+          <p><b>Total Kapasitas:</b> ${number(total)} Liter</p>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Kompartemen</th>
+                  <th>Kapasitas (Liter)</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${compartments.map(item => `
+                  <tr>
+                    <td>${esc(item.nomorKompartemen || "-")}</td>
+                    <td>${number(item.kapasitas || 0)}</td>
+                    <td>
+                      <button class="link-btn"
+                        data-edit-vcomp="${esc(item.id)}">Edit</button>
+                      <button class="link-btn del"
+                        data-delete-vcomp="${esc(item.id)}">Hapus</button>
+                    </td>
+                  </tr>
+                `).join("") || `
+                  <tr>
+                    <td colspan="3" class="empty">
+                      Belum ada kompartemen.
+                    </td>
+                  </tr>
+                `}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="modal-actions">
+            <button class="btn secondary" id="closeVComp">Kembali</button>
+            <button class="btn primary" id="addVComp">
+              + Tambah Kompartemen
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    $("#closeVComp").onclick = renderManager;
+
+    $("#addVComp").onclick = () => showEditor(null, {});
+
+    document.querySelectorAll("[data-edit-vcomp]").forEach(btn => {
+      btn.onclick = () => {
+        const item = compartments.find(
+          x => x.id === btn.dataset.editVcomp
+        );
+
+        if (item) showEditor(item.id, item);
+      };
+    });
+
+    document.querySelectorAll("[data-delete-vcomp]").forEach(btn => {
+      btn.onclick = async () => {
+        if (!confirm("Hapus kompartemen ini?")) return;
+
+        try {
+          await erase(`${node}/${btn.dataset.deleteVcomp}`);
+          await updateTotalCapacity();
+
+          await addAudit(
+            session,
+            "DELETE",
+            "Kompartemen Armada Vendor",
+            `Menghapus kompartemen armada ${fleet.unit}`
+          );
+
+          toast("Kompartemen berhasil dihapus");
+          await renderManager();
+
+        } catch (err) {
+          console.error(err);
+          toast("Gagal menghapus: " + err.message);
+        }
+      };
+    });
+  }
+
+  function showEditor(id, data) {
+    $("#modalRoot").innerHTML = `
+      <div class="modal-backdrop">
+        <form id="vendorCompForm" class="modal">
+          <h2>${id ? "Edit" : "Tambah"} Kompartemen</h2>
+
+          <label>Nomor Kompartemen
+            <input name="nomorKompartemen" required
+              value="${esc(data.nomorKompartemen || "")}">
+          </label>
+
+          <label>Kapasitas (Liter)
+            <input name="kapasitas" type="number"
+              min="1" required
+              value="${esc(data.kapasitas ?? "")}">
+          </label>
+
+          <div class="modal-actions">
+            <button type="button" class="btn secondary"
+              id="cancelVComp">Batal</button>
+            <button type="submit" class="btn primary">Simpan</button>
+          </div>
+        </form>
+      </div>
+    `;
+
+    $("#cancelVComp").onclick = renderManager;
+
+    $("#vendorCompForm").onsubmit = async e => {
+      e.preventDefault();
+
+      try {
+        const raw = Object.fromEntries(new FormData(e.target));
+        const nomor = String(raw.nomorKompartemen || "").trim();
+        const kapasitas = Number(raw.kapasitas);
+
+        if (!nomor || !Number.isFinite(kapasitas) || kapasitas <= 0) {
+          throw new Error("Nomor dan kapasitas harus valid.");
+        }
+
+        const existing = await getFleetCompartments(node, fleetId);
+
+        const duplicate = existing.some(item =>
+          item.id !== id &&
+          String(item.nomorKompartemen).toLowerCase() === nomor.toLowerCase()
+        );
+
+        if (duplicate) {
+          throw new Error("Nomor kompartemen sudah digunakan.");
+        }
+
+        const record = {
+          fleetId,
+          nomorKompartemen: nomor,
+          kapasitas,
+          updatedAt: Date.now()
+        };
+
+        if (id) {
+          await patch(`${node}/${id}`, record);
+        } else {
+          await create(node, {
+            ...record,
+            createdAt: Date.now(),
+            createdBy: session.uid
+          });
+        }
+
+        await updateTotalCapacity();
+
+        await addAudit(
+          session,
+          id ? "UPDATE" : "CREATE",
+          "Kompartemen Armada Vendor",
+          `${id ? "Mengubah" : "Menambah"} kompartemen ${nomor} pada ${fleet.unit}`
         );
 
         toast("Kompartemen berhasil disimpan");
