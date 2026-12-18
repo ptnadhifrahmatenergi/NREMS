@@ -109,7 +109,14 @@ async function dashboard(){
 async function crud(key){
 console.log("CRUD DIPANGGIL:",key);
   const m=modules[key];heading(m.label,"Data tersimpan pada Firebase Realtime Database");
-  const rows=Object.entries(await read(key)).map(([id,x])=>({id,...x}));
+ console.log("CRUD KEY:", key);
+console.log("DATABASE NODE:", key);
+console.log("USER ROLE:", session.profile.role);
+
+const data = await read(key);
+
+const rows = Object.entries(data || {})
+  .map(([id, x]) => ({ id, ...x }));
   const canEdit=session.profile.role!=="owner";
   const fields=m.fields||[];
   $("#content").innerHTML=`<div class="panel"><div class="toolbar"><input id="searchRows" class="field" placeholder="Cari data..."><div><button id="exportRows" class="btn secondary">Ekspor CSV</button> ${canEdit?'<button id="addRow" class="btn primary">＋ Tambah Data</button>':''}</div></div>
