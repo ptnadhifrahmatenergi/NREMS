@@ -99,7 +99,7 @@ const addButton = $("#addRow");
 
 if (addButton) {
   addButton.addEventListener("click", function () {
-    formModal(key, null, {}).catch(err => {
+    (key, null, {}).catch(err => {
       console.error(err);
       toast("Gagal membuka formulir: " + err.message);
     });
@@ -557,7 +557,7 @@ if (!isMasterActive(record)) {
 
     $("#modalRoot").innerHTML = "";
     toast("Data berhasil disimpan");
-    await navigate(key, refreshnavigation());
+    await navigate(key, refreshNavigation());
   };
 }
 async function users(){
