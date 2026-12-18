@@ -461,45 +461,49 @@ async function manageVendorFleet(vendorId) {
                   <th>Aksi</th>
                 </tr>
               </thead>
-              <tbody>
-                ${await Promise.all(fleets.map(async item => {
-                  const capacity = await getFleetCapacity(
-                    "vendor_fleet_compartments",
-                    item.id
-                  );
+             <tbody>
+  ${
+    (await Promise.all(
+      fleets.map(async item => {
+        const capacity = await getFleetCapacity(
+          "vendor_fleet_compartments",
+          item.id
+        );
 
-                  return `
-                    <tr>
-                      <td>${esc(item.unit || "-")}</td>
-                      <td>${esc(item.jenis || "-")}</td>
-                      <td>${number(capacity)}</td>
-                      <td>${esc(item.status || "Aktif")}</td>
-                      <td>
-                        <button class="link-btn"
-                          data-vendor-compartments="${esc(item.id)}">
-                          Kelola Kompartemen
-                        </button>
-                      </td>
-                      <td>
-                        <button class="link-btn"
-                          data-edit-vendor-fleet="${esc(item.id)}">
-                          Edit
-                        </button>
-                        <button class="link-btn del"
-                          data-delete-vendor-fleet="${esc(item.id)}">
-                          Hapus
-                        </button>
-                      </td>
-                    </tr>
-                  `;
-                }))).join("") || `
-                  <tr>
-                    <td colspan="6" class="empty">
-                      Vendor belum memiliki armada.
-                    </td>
-                  </tr>
-                `}
-              </tbody>
+        return `
+          <tr>
+            <td>${esc(item.unit || "-")}</td>
+            <td>${esc(item.jenis || "-")}</td>
+            <td>${number(capacity)}</td>
+            <td>${esc(item.status || "Aktif")}</td>
+            <td>
+              <button class="link-btn"
+                data-vendor-compartments="${esc(item.id)}">
+                Kelola Kompartemen
+              </button>
+            </td>
+            <td>
+              <button class="link-btn"
+                data-edit-vendor-fleet="${esc(item.id)}">
+                Edit
+              </button>
+              <button class="link-btn del"
+                data-delete-vendor-fleet="${esc(item.id)}">
+                Hapus
+              </button>
+            </td>
+          </tr>
+        `;
+      })
+    )).join("") || `
+      <tr>
+        <td colspan="6" class="empty">
+          Vendor belum memiliki armada.
+        </td>
+      </tr>
+    `
+  }
+</tbody>
             </table>
           </div>
 
