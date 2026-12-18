@@ -197,14 +197,18 @@ if (addButton) {
 
 } // Penutup fungsi crud(key)
 async function manageCompartments(fleetId) {
+  console.log("ID ARMADA:", fleetId);
+
   const fleetData = await read("internal_fleet");
-  const fleet = fleetData[fleetId];
+
+  console.log("DATA ARMADA FIREBASE:", fleetData);
+
+  const fleet = fleetData?.[fleetId];
 
   if (!fleet) {
-    toast("Armada tidak ditemukan.");
+    toast("Armada tidak ditemukan. Periksa Console (F12).");
     return;
   }
-
   const node = "internal_fleet_compartments";
 
   async function updateTotalCapacity() {
