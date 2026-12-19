@@ -37,11 +37,12 @@ function allowedOrigin(request, env) {
 function corsHeaders(request, env) {
   const origin = allowedOrigin(request, env);
   const headers = {
-    "access-control-allow-methods": "GET, POST, OPTIONS",
+    "access-control-allow-methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
     "access-control-allow-headers": "Content-Type, Authorization",
     "access-control-max-age": "86400",
     "vary": "Origin"
   };
+
   if (origin) headers["access-control-allow-origin"] = origin;
   return headers;
 }
@@ -292,38 +293,379 @@ async function logout(request, env) {
   if (session && env.AUTH_KV) await env.AUTH_KV.delete(`session:${session.tokenHash}`);
   return json({ ok: true, message: "Sesi telah diakhiri." });
 }
+// ============================================================
+// NREMS DATA API + ROLE ACCESS CONTROL
+// Root: NRE_SYSTEM_DB_V1
+// ============================================================
 
+const NODE_READ_ROLES = {
+  armada_internal: ["admin", "operasional", "owner"],
+  claim_susut: ["admin", "finance", "owner"],
+  company_settings: ["admin", "owner"],
+  customer_tujuan: ["admin", "operasional", "finance", "owner"],
+  customers: ["admin", "operasional", "finance", "owner"],
+  delivery_orders: ["admin", "operasional", "finance", "owner"],
+  drivers: ["admin", "operasional", "owner"],
+  expenses: ["admin", "finance", "owner"],
+  messages: ["admin", "operasional", "finance"],
+  notifications: ["admin", "operasional", "finance"],
+  products: ["admin", "operasional", "owner"],
+  role_menus: ["admin", "owner"],
+  uang_jalan: ["admin", "operasional", "finance"],
+  users: ["admin"]
+};
+
+const NODE_WRITE_ROLES = {
+  armada_internal: ["admin", "operasional"],
+  claim_susut: ["admin", "finance"],
+  company_settings: ["admin"],
+  customer_tujuan: ["admin", "operasional", "finance"],
+  customers: ["admin", "operasional", "finance"],
+  delivery_orders: ["admin", "operasional"],
+  drivers: ["admin", "operasional"],
+  expenses: ["admin", "finance"],
+  messages: ["admin", "operasional", "finance"],
+  notifications: ["admin", "operasional", "finance"],
+  products: ["admin", "operasional"],
+  role_menus: ["admin"],
+  uang_jalan: ["admin", "operasional", "finance"]
+};
+
+function roleOf(session) {
+  return String(session?.role || "").trim().toLowerCase();
+}
+
+function canReadNode(session, node) {
+  return (NODE_READ_ROLES[node] || []).includes(roleOf(session));
+}
+
+function canWriteNode(session, node) {
+  return (NODE_WRITE_ROLES[node] || []).includes(roleOf(session));
+}
+
+async function requireActiveSession(request, env) {
+  const session = await getSession(request, env);
+
+  if (!session) {
+    return {
+      error: json({
+        ok: false,
+        message: "Sesi tidak valid atau sudah berakhir."
+      }, 401)
+    };
+  }
+
+  const profile = await rtdb(env, `users/${session.userKey}`);
+
+  const actualRole = String(profile?.role || "")
+    .trim()
+    .toLowerCase();
+
+  if (
+    !profile ||
+    profile.active === false ||
+    actualRole !== roleOf(session)
+  ) {
+    await env.AUTH_KV.delete(`session:${session.tokenHash}`);
+
+    return {
+      error: json({
+        ok: false,
+        message: "Akun tidak aktif atau hak akses telah berubah."
+      }, 403)
+    };
+  }
+
+  return {
+    session: {
+      ...session,
+      profile: publicProfile(profile, session.userKey)
+    }
+  };
+}
+
+function sanitizeUserData(value) {
+  if (!value || typeof value !== "object") return value;
+
+  if (Array.isArray(value)) {
+    return value.map(item => sanitizeUserData(item));
+  }
+
+  const {
+    password,
+    passwordHash,
+    passwordAlgorithm,
+    ...safe
+  } = value;
+
+  return safe;
+}
+
+async function readData(env, session, node) {
+  if (!node) {
+    const root = await rtdb(env, "");
+
+    const result = {};
+
+    for (const [name, value] of Object.entries(root || {})) {
+      if (name === "is_seeded" || canReadNode(session, name)) {
+        result[name] =
+          name === "users"
+            ? sanitizeUserData(value)
+            : value;
+      }
+    }
+
+    return json({
+      ok: true,
+      data: result
+    });
+  }
+
+  if (
+    !Object.prototype.hasOwnProperty.call(NODE_READ_ROLES, node) ||
+    !canReadNode(session, node)
+  ) {
+    return json({
+      ok: false,
+      message: "Role Anda tidak memiliki izin membaca data ini."
+    }, 403);
+  }
+
+  const value = await rtdb(env, node);
+
+  return json({
+    ok: true,
+    data: node === "users"
+      ? sanitizeUserData(value || {})
+      : (value || {})
+  });
+}
+
+async function writeData(request, env, session, node, recordId) {
+  if (
+    !Object.prototype.hasOwnProperty.call(NODE_WRITE_ROLES, node) ||
+    !canWriteNode(session, node)
+  ) {
+    return json({
+      ok: false,
+      message: "Role Anda tidak memiliki izin mengubah data ini."
+    }, 403);
+  }
+
+  const method = request.method;
+
+  if (!["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
+    return json({
+      ok: false,
+      message: "Metode tidak didukung."
+    }, 405);
+  }
+
+  if (method === "DELETE" && !recordId) {
+    return json({
+      ok: false,
+      message: "Penghapusan seluruh node tidak diizinkan."
+    }, 400);
+  }
+
+  const path = recordId
+    ? `${node}/${recordId}`
+    : node;
+
+  if (method === "DELETE") {
+    await rtdb(env, path, "DELETE");
+
+    return json({
+      ok: true,
+      message: "Data berhasil dihapus."
+    });
+  }
+
+  const body = await request.json().catch(() => null);
+
+  if (
+    !body ||
+    typeof body !== "object" ||
+    Array.isArray(body)
+  ) {
+    return json({
+      ok: false,
+      message: "Body JSON tidak valid."
+    }, 400);
+  }
+
+  if (JSON.stringify(body).length > 512 * 1024) {
+    return json({
+      ok: false,
+      message: "Ukuran data melebihi batas 512 KB."
+    }, 413);
+  }
+
+  if (
+    node === "users" ||
+    Object.keys(body).some(key =>
+      ["password", "passwordHash", "passwordAlgorithm"].includes(key)
+    )
+  ) {
+    return json({
+      ok: false,
+      message: "Perubahan kredensial harus melalui endpoint akun khusus."
+    }, 403);
+  }
+
+  if (method === "POST" && !recordId) {
+    const created = await rtdb(env, node, "POST", body);
+
+    return json({
+      ok: true,
+      id: created?.name || null,
+      data: body
+    }, 201);
+  }
+
+  if (!recordId) {
+    return json({
+      ok: false,
+      message: "ID record wajib diisi untuk PUT/PATCH."
+    }, 400);
+  }
+
+  await rtdb(env, path, method, body);
+
+  return json({
+    ok: true,
+    message: "Data berhasil disimpan."
+  });
+}
+
+async function dataRouter(request, env, url) {
+  const auth = await requireActiveSession(request, env);
+
+  if (auth.error) return auth.error;
+
+  const parts = url.pathname.split("/").filter(Boolean);
+
+  const node = parts[2] || "";
+  const recordId = parts[3] || "";
+
+  if (parts.length > 4) {
+    return json({
+      ok: false,
+      message: "Path data tidak valid."
+    }, 400);
+  }
+
+  if (request.method === "GET") {
+    return readData(env, auth.session, node);
+  }
+
+  return writeData(
+    request,
+    env,
+    auth.session,
+    node,
+    recordId
+  );
+}
 export default {
   async fetch(request, env) {
     const cors = corsHeaders(request, env);
+
     if (request.method === "OPTIONS") {
-      if (!allowedOrigin(request, env)) return new Response(null, { status: 403 });
-      return new Response(null, { status: 204, headers: cors });
+      if (!allowedOrigin(request, env)) {
+        return new Response(null, { status: 403 });
+      }
+
+      return new Response(null, {
+        status: 204,
+        headers: cors
+      });
     }
+
     const origin = request.headers.get("Origin");
-    if (origin && !allowedOrigin(request, env)) return withSecurityHeaders(json({ ok: false, message: "Origin tidak diizinkan." }, 403, cors));
+
+    if (origin && !allowedOrigin(request, env)) {
+      return withSecurityHeaders(
+        json({
+          ok: false,
+          message: "Origin tidak diizinkan."
+        }, 403, cors)
+      );
+    }
 
     const url = new URL(request.url);
+
     try {
       let response;
-      if (url.pathname === "/api/health" && request.method === "GET") {
-        response = json({ ok: true, service: "NREMS Auth API", phase: "authentication-only", databaseMigrationComplete: false });
-      } else if (url.pathname === "/api/auth/login" && request.method === "POST") {
+
+      if (
+        url.pathname === "/api/health" &&
+        request.method === "GET"
+      ) {
+        response = json({
+          ok: true,
+          service: "NREMS API",
+          phase: "auth-and-data-api",
+          databaseMigrationComplete: false
+        });
+
+      } else if (
+        url.pathname === "/api/auth/login" &&
+        request.method === "POST"
+      ) {
         response = await login(request, env);
-      } else if (url.pathname === "/api/auth/me" && request.method === "GET") {
+
+      } else if (
+        url.pathname === "/api/auth/me" &&
+        request.method === "GET"
+      ) {
         response = await currentUser(request, env);
-      } else if (url.pathname === "/api/auth/logout" && request.method === "POST") {
+
+      } else if (
+        url.pathname === "/api/auth/logout" &&
+        request.method === "POST"
+      ) {
         response = await logout(request, env);
+
+      } else if (
+        url.pathname === "/api/data" ||
+        url.pathname.startsWith("/api/data/")
+      ) {
+        response = await dataRouter(request, env, url);
+
       } else {
-        response = json({ ok: false, message: "Endpoint tidak ditemukan." }, 404);
+        response = json({
+          ok: false,
+          message: "Endpoint tidak ditemukan."
+        }, 404);
       }
+
       const headers = new Headers(response.headers);
-      for (const [key, value] of Object.entries(cors)) headers.set(key, value);
-      return withSecurityHeaders(new Response(response.body, { status: response.status, headers }));
+
+      for (const [key, value] of Object.entries(cors)) {
+        headers.set(key, value);
+      }
+
+      return withSecurityHeaders(
+        new Response(response.body, {
+          status: response.status,
+          headers
+        })
+      );
+
     } catch (error) {
-      // Do not expose service-account, database, or internal exception details to clients.
-      console.error("NREMS API internal error:", error?.message || "unknown");
-      return withSecurityHeaders(json({ ok: false, message: "Layanan NREMS sementara tidak dapat memproses permintaan." }, 500, cors));
+      console.error(
+        "NREMS API internal error:",
+        error?.message || "unknown"
+      );
+
+      return withSecurityHeaders(
+        json({
+          ok: false,
+          message: "Layanan NREMS sementara tidak dapat memproses permintaan."
+        }, 500, cors)
+      );
     }
   }
 };
