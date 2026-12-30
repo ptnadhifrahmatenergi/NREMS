@@ -1,0 +1,18 @@
+name = "nrems-auth-api"
+main = "worker.js"
+compatibility_date = "2026-12-19"
+workers_dev = true
+
+# Gunakan binding yang sesuai dengan kode Worker dan konfigurasi namespace yang sudah dibuat.
+# Isi ID dengan ID namespace KV yang sudah terpasang pada Worker aktif.
+[[kv_namespaces]]
+binding = "AUTH_KV"
+id = "ISI_ID_NAMESPACE_NRE_AUTH"
+
+[[kv_namespaces]]
+binding = "RATE_KV"
+id = "ISI_ID_NAMESPACE_NRE_RATE"
+
+[vars]
+FIREBASE_DATABASE_URL = "https://nrems-25af9-default-rtdb.asia-southeast1.firebasedatabase.app"
+ALLOWED_ORIGINS = "https://GANTI-USERNAME.github.io"
